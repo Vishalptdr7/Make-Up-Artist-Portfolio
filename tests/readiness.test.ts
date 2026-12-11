@@ -4,7 +4,7 @@ import test from "node:test";
 import mongoose from "mongoose";
 import { GET } from "../app/api/health/ready/route";
 import { GET as syncInstagram } from "../app/api/cron/instagram-sync/route";
-import { AvailabilityBlock, RateWindow } from "../lib/db/models";
+import { AvailabilityBlock, RateWindow, SiteContent } from "../lib/db/models";
 import { validateConfiguration } from "../lib/runtime/config";
 import { checkStudioReadiness } from "../lib/runtime/readiness";
 import { getPaymentMode } from "../lib/booking/payment-config";
@@ -146,6 +146,15 @@ test("production settings check provider integrity without contacting providers 
   );
 });
 
+test("launch checks reject local public links and the example proxy header", () => {
+  const valid = productionEnv();
+  for (const host of ["localhost", "studio.localhost.", "127.0.0.1", "[::1]", "0.0.0.0", "[::]"]) {
+    const url = "https://" + host;
+    assert.throws(() => validateConfiguration({ ...valid, APP_URL: url, BETTER_AUTH_URL: url }), /APP_URL/);
+  }
+  assert.throws(() => validateConfiguration({ ...valid, TRUSTED_IP_HEADER: "your-hosts-trusted-ip-header" }), /TRUSTED_IP_HEADER/);
+});
+
 test("production supports manual WhatsApp delivery and validates any configured sender", () => {
   const configured = productionEnv();
   assert.equal(validateConfiguration(configured, true), "production");
@@ -246,6 +255,14 @@ test(
         else process.env[key] = value;
       }
     });
+    await assert.rejects(checkStudioReadiness(true, true), /studio pricing rules/);
+    assert.equal((await GET()).status, 503);
+    const pricing = await SiteContent.create({ sectionKey: "pricing_rules", payload: { includedKm: 15 } });
+    assert.equal((await GET()).status, 503);
+    await SiteContent.updateOne({ _id: pricing._id }, { $set: { payload: {
+      includedKm: 15, travelPerKmMinor: 2000, extraGuestMinor: 10000,
+      earlyBefore: "06:00", earlyFeeMinor: 0,
+    } } });
     assert.equal(await checkStudioReadiness(true, true), "production");
     const ready = await GET();
     assert.equal(ready.status, 200);

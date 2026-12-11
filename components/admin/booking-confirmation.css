@@ -1,0 +1,23 @@
+.confirmation-panel { margin-block: 1.25rem; overflow-wrap: anywhere; }
+.confirmation-status, .confirmation-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; }
+.confirmation-status { font-weight: 600; }
+.confirmation-hint { color: var(--st-muted); font-size: .9rem; }
+.confirmation-actions .confirmation-send { background: #176343; border: 1px solid #176343; color: #fff; }
+.confirmation-actions .confirmation-send:hover { background: #105338; color: white; }
+.confirmation-dialog {
+  position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 110;
+  width: min(35rem, calc(100% - 1.5rem)); max-height: calc(100dvh - 2rem); overflow: auto;
+  background: var(--paper, var(--color-ivory)); color: var(--color-espresso); border: 1px solid var(--line);
+  padding: clamp(1rem, 3vw, 1.75rem); border-radius: 14px; display: grid; gap: .85rem;
+}
+.confirmation-dialog h2 { font: 500 clamp(1.6rem, 4vw, 2.1rem)/1.12 var(--font-serif); padding-right: 2.5rem; }
+.confirmation-dialog .dialog-close { position: absolute; top: .5rem; right: .5rem; }
+.confirmation-dialog .studio-outline { border: 1px solid currentColor; gap: .45rem; border-radius: .5rem; }
+.confirmation-bubble {
+  white-space: pre-wrap; overflow-wrap: anywhere; padding: 1.1rem; font-size: .94rem; line-height: 1.55;
+  border-radius: 2px 12px 12px; background: color-mix(in srgb, #38885b 11%, var(--color-ivory));
+}
+.confirmation-dialog textarea { width: 100%; border: 1px solid var(--line); padding: .5rem; }
+.confirmation-dialog :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.confirmation-actions > * { max-width: 100%; overflow-wrap: anywhere; }
+@media (max-width: 480px) { .confirmation-actions > * { width: 100%; justify-content: center; } }

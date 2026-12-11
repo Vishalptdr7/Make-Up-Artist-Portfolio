@@ -5,6 +5,7 @@ import {
   WHATSAPP_ENV_KEYS,
 } from "../integrations/whatsapp";
 import { studioMode } from "../runtime/config";
+import { whatsAppDraftLink } from "./whatsapp-link";
 
 export function inquiryDeliveryMode(): "automatic" | "client_chat" | "disabled" {
   const mode = studioMode();
@@ -34,16 +35,39 @@ export function inquiryChatDraft(inquiry: InquirySummary, packageName: string) {
   if (!recipient) return undefined;
   const singleLine = (value: string) => value.replace(/\s+/gu, " ").trim();
   const estimate = formatInquiryEstimate(inquiry.estimatedTotalMinor, inquiry.estimatedMaxTotalMinor);
+  const session = inquiry.slotLabel.charAt(0).toUpperCase() + inquiry.slotLabel.slice(1).replace("_", " ");
+  const divider = "━━━━━━━━━━━━━━━━━━";
   const body = [
-    `Hello, I’m ${singleLine(inquiry.client.name)}. I’m inquiring about ${singleLine(packageName)}.`,
-    `Event date: ${inquiry.eventDate} (${inquiry.slotLabel.replace("_", " ")})`,
-    `Ready by: ${inquiry.readyByTime}`,
-    `Venue: ${singleLine(inquiry.venueAddress)}`,
-    `Contact number: ${singleLine(inquiry.client.phone)}`,
-    `Studio estimate: ${estimate}`,
-    `Inquiry reference: ${inquiry._id}`,
+    "✨ *RITU'S GLAM | APPOINTMENT INQUIRY* ✨",
+    "",
+    "Hello Ritu,",
+    "",
+    "I would like to inquire about your beauty services for my upcoming event. Please find my appointment requirements below.",
+    "",
+    "📋 *INQUIRY DETAILS*",
+    divider,
+    "",
+    `👤 *Client Name:* ${singleLine(inquiry.client.name)}`,
+    `💄 *Service:* ${singleLine(packageName)}`,
+    `📅 *Event Date:* ${inquiry.eventDate}`,
+    `🕐 *Preferred Session:* ${session}`,
+    `⏰ *Ready By:* ${inquiry.readyByTime}`,
+    `📍 *Event Venue:* ${singleLine(inquiry.venueAddress)}`,
+    `📞 *Contact Number:* ${singleLine(inquiry.client.phone)}`,
+    "",
+    divider,
+    "",
+    `💰 *Estimated Amount:* ${estimate}`,
+    "",
+    `🔖 *Inquiry Reference:* ${inquiry._id}`,
+    "",
+    "🕒 *Booking Status:* Awaiting Confirmation",
+    "",
+    "Kindly confirm your availability and the final booking amount for the requested date and service.",
+    "",
+    "Looking forward to your response.",
+    "",
+    "Thank you!",
   ].join("\n");
-  const url = new URL("https://wa.me/" + recipient);
-  url.searchParams.set("text", body);
-  return url.toString();
+  return whatsAppDraftLink(recipient, body);
 }

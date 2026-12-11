@@ -12,7 +12,7 @@ const dateOnly = { ...text, match: /^\d{4}-\d{2}-\d{2}$/ };
 const time = { ...text, match: /^([01]\d|2[0-3]):[0-5]\d$/ };
 const slot = { ...text, enum: ["morning", "evening", "full_day"] as const };
 const client = new Schema(
-  { name: text, email: { ...text, lowercase: true }, phone: text },
+  { name: text, email: { type: String, lowercase: true, trim: true, default: "" }, phone: text },
   sub,
 );
 const clientField = { type: client, required: true } as const;

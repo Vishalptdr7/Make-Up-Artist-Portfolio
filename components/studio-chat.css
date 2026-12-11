@@ -1,0 +1,46 @@
+.studio-chat {
+  position: fixed;
+  inset: 0;
+  width: min(28rem, calc(100% - 1.5rem));
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: clamp(1rem, 4vw, 1.75rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--bs-line);
+  border-radius: var(--panel-radius);
+  background: var(--paper);
+  color: var(--bs-ink);
+}
+.studio-chat[open], .studio-chat-topics, .studio-chat-answer { display: grid; gap: .85rem; }
+.studio-chat::backdrop { background: rgb(24 17 15 / 55%); }
+.studio-chat-head, .studio-chat-head button, .studio-chat-back, .studio-chat-whatsapp {
+  display: flex; align-items: center; gap: .5rem;
+}
+.studio-chat-head { justify-content: space-between; }
+.studio-chat-head h3 { font-size: clamp(1.8rem, 5vw, 2.3rem); }
+.studio-chat-head button { min-height: 44px; min-width: 44px; justify-content: center; }
+.studio-chat-back, .studio-chat-whatsapp { min-height: 44px; justify-self: start; }
+.studio-chat-whatsapp { text-decoration: underline; text-underline-offset: .22em; }
+.studio-chat-topics button {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: .75rem;
+  min-height: 48px;
+  padding: .65rem .85rem;
+  text-align: start;
+  border: 1px solid var(--bs-line);
+  border-radius: var(--radius);
+}
+.studio-chat-topics button:hover, .studio-chat-answer { background: var(--wash); }
+.studio-chat-answer { padding: .9rem 1rem; border-radius: var(--radius); gap: .3rem; }
+.studio-chat-answer strong { font-variant-numeric: tabular-nums; }
+.studio-chat .bs-field-grid { grid-template-columns: repeat(2,minmax(0, 1fr)); }
+.studio-chat .bs-guests { grid-column: 1 / -1; }
+.studio-chat .bs-calendar { margin: 0; }
+.studio-chat select, .studio-chat input { min-width: 0; max-width: 100%; }
+.look-finder { display: grid; gap: .85rem; }
+.look-finder-check { display: flex; align-items: center; gap: .65rem; min-height: 44px; }
+.look-finder-check input { width: 1.1rem; height: 1.1rem; flex: none; accent-color: var(--bs-accent); }
+.look-finder-service { justify-self: start; min-height: 44px; text-align: start; text-decoration: underline; text-underline-offset: .2em; }

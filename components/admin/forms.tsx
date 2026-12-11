@@ -520,7 +520,7 @@ function MediaFields({
           <div key={key} className="studio-media-field">
             <strong>{label}</strong>
             {!!value[key] && (key === "videoReelId" ? (
-              <video controls preload="metadata" src={mediaUrl(str(value[key]), 360, true)} style={{ width: "100%", maxHeight: 180 }} />
+              <video controls muted aria-label={label} preload="metadata" src={mediaUrl(str(value[key]), 360, true)} style={{ width: "100%", maxHeight: 180 }} />
             ) : (
               <img src={mediaUrl(str(value[key]), 360)} alt={label} style={{ width: "100%", height: 160, objectFit: "contain" }} />
             ))}

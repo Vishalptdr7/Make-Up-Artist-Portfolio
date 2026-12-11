@@ -186,18 +186,14 @@ export function StudioCalendar({
             <button
               type="button"
               key={value}
-              disabled={outOfRange || !loaded}
+              disabled={outOfRange || !loaded || busy || error}
               data-state={state}
               className={date === value ? "is-chosen" : ""}
               aria-pressed={date === value}
               aria-label={
                 displayDate(value) +
                 ", " +
-                (state === "unknown"
-                  ? "availability unverified"
-                  : state === "booked"
-                    ? "booked, inquiry only"
-                    : state)
+                (state === "unknown" ? "availability unverified" : state)
               }
               aria-current={value === today ? "date" : undefined}
               onClick={() => onDate(value)}
@@ -213,8 +209,7 @@ export function StudioCalendar({
         </p>
       ) : error ? (
         <p className="bs-calendar-warning" role="status">
-          Live availability is unavailable. Choose a preferred date for an
-          inquiry.
+          Refresh the calendar to check available dates.
           <button type="button" onClick={onRefresh}>
             <RotateCcw size={14} /> Refresh
           </button>
@@ -229,7 +224,7 @@ export function StudioCalendar({
             <i /> Open
           </span>
           <span>
-            <i /> Booked · inquiry only
+            <i /> Booked
           </span>
           <span>
             <i /> Selected

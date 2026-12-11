@@ -137,7 +137,7 @@ export function PaymentStatus({
       message: checking
         ? "The studio is checking the payment record."
         : kind === "deposit"
-          ? "Keep your booking reference. Your confirmation and private portal link will arrive by email when the deposit is recorded."
+          ? "Keep your booking reference. Contact the studio if you need your private portal link."
           : "Keep your booking reference. Your portal will show the updated balance when the payment is recorded.",
     },
     captured: {
@@ -146,7 +146,7 @@ export function PaymentStatus({
         kind === "deposit"
           ? "Your " +
             amount +
-            " deposit is recorded. Check your booking email for confirmation details and your private portal link."
+            " deposit is recorded. Keep your booking reference and contact the studio if you need your private portal link."
           : "Your " + amount + " balance payment is confirmed.",
     },
     refund_pending: {
@@ -161,7 +161,7 @@ export function PaymentStatus({
       message:
         "The studio has recorded a refund of " +
         amount +
-        ". Check your email for the refund reference.",
+        ". Contact the studio if you need the refund reference.",
     },
     failed: {
       title: "Payment unsuccessful",

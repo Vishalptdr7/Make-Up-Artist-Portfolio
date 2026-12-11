@@ -121,7 +121,7 @@ export async function openCheckout(
         : {}),
       prefill: {
         name: order.client?.name,
-        email: order.client?.email,
+        email: order.client?.email || undefined,
         contact: order.client?.phone,
       },
       theme: { color: "#562132" },

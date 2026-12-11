@@ -53,8 +53,25 @@ test("public beauty service selection and owner-confirmed menu bookings", {skip:
       assert.equal(await Payment.countDocuments(),0);
       assert.equal(await AvailabilityBlock.countDocuments(),0);
     });
+    await t.test("email can be omitted or blank; a supplied invalid email is rejected", async () => {
+      const input = form("menu:makeup:fixed-finish", 20);
+      const { email, ...phoneContact } = input.client;
+      assert.ok(email);
+      for (const client of [phoneContact, { ...phoneContact, email: "  " }]) {
+        const request = post("/api/inquiries", { ...input, client });
+        request.headers.set("x-real-ip", "192.0.2.20");
+        const response = await submitInquiry(request);
+        assert.equal(response.status, 201);
+        const lead = await response.json();
+        const saved = await Inquiry.findById(lead.inquiryId).orFail();
+        assert.equal(saved.client.email, "");
+        assert.equal(saved.client.phone, phoneContact.phone);
+      }
+      const invalid = await submitInquiry(post("/api/inquiries", { ...input, client: { ...phoneContact, email: "invalid" } }));
+      assert.equal(invalid.status, 400);
+    });
     await t.test("a fixed service can be confirmed at its quoted base once timing is agreed",async () => {
-      const response = await submitInquiry(post("/api/inquiries",form("menu:makeup:fixed-finish",12)));
+      const response = await submitInquiry(post("/api/inquiries",{...form("menu:makeup:fixed-finish",12),client:{name:"Studio guest",phone:"+919000000001"}}));
       assert.equal(response.status,201);
       const lead = await response.json();
       assert.equal(lead.totalAmountMinor,17120);
@@ -62,8 +79,10 @@ test("public beauty service selection and owner-confirmed menu bookings", {skip:
       const result = await mutate("inquiries",{ action:"convert",id:lead.inquiryId,data:{durationMins:45} }) as {token:string};
       const booked = await getPortalBooking(result.token);
       assert.equal(booked?.serviceSelection?.name,"Studio Finish");
+      assert.equal(booked?.client.email, "");
       assert.equal(booked?.pricing.baseMinor,7000);
-      assert.equal(booked?.pricing.balanceDueMinor,17120);
+      assert.equal(booked?.pricing.totalAmountMinor,7000);
+      assert.equal(booked?.pricing.balanceDueMinor,7000);
     });
     await t.test("a menu range survives repricing and removal; the agreed base and duration determine the confirmed booking", async () => {
       const formKey = randomUUID();
@@ -117,7 +136,11 @@ test("public beauty service selection and owner-confirmed menu bookings", {skip:
       assert.equal(booking.packageId,undefined);
       const base = booking.pricing.baseMinor!;
       assert.ok([15000,16000].includes(base));
-      assert.equal(booking.pricing.balanceDueMinor,(base+30400)*0.8);
+      assert.equal(booking.pricing.totalAmountMinor,base);
+      assert.equal(booking.pricing.balanceDueMinor,base);
+      assert.equal(booking.pricing.travelMinor,0);
+      assert.equal(booking.pricing.guestsMinor,0);
+      assert.equal(booking.pricing.appliedOffer,undefined);
       assert.equal(booking.pricing.earlyMinor,0);
       assert.equal(booking.pricing.depositMinor,0);
       assert.equal(await Booking.countDocuments({inquiryId:id}),1);

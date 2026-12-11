@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import mongoose from "mongoose";
 import { closeAuthClient, getAuth, makeAuth } from "../lib/auth";
 import { adminSession } from "../lib/admin/http";
+import { GET as readConfirmation } from "../app/api/admin/bookings/[id]/whatsapp/route";
 import { POST as authHttp } from "../app/api/auth/[...all]/route";
 import { connectDB } from "../lib/db/connect";
 import {
@@ -207,6 +208,20 @@ test(
         id: inquiryId,
       })) as { bookingId: string; token: string };
       const booking = await getPortalBooking(converted.token);
+      const confirmation = (sessionCookie: string) => readConfirmation(
+        new Request(baseURL + "/api/admin/bookings/" + converted.bookingId + "/whatsapp", { headers: {cookie: sessionCookie} }),
+        {params: Promise.resolve({id: converted.bookingId})},
+      );
+      assert.equal((await confirmation("")).status, 401);
+      assert.equal((await confirmation(previousCookie)).status, 401);
+      const response = await confirmation(cookie);
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get("cache-control"), "no-store");
+      const draft = await response.json();
+      assert.equal(draft.reference, booking?.bookingCode);
+      assert.equal(draft.amount, "₹102");
+      assert.match(draft.message, /05:30 AM|5:30 AM/);
+      assert.ok(!draft.message.includes(converted.token));
       assert.equal(booking?.pricing.balanceDueMinor, 10200);
       assert.equal(await getPortalBooking("not-a-valid-link"), null);
       const payment = await Payment.create({
@@ -271,6 +286,7 @@ test(
         "confirmed",
       );
       assert.equal((await changeStatus("cancel", true)).status, 200);
+      assert.equal((await confirmation(cookie)).status, 404);
       assert.equal(await getPortalBooking(rotated.token), null);
       assert.equal((await Payment.findById(payment._id))?.status, "captured");
       assert.equal((await Booking.findById(converted.bookingId))?.status, "cancelled");

@@ -32,10 +32,7 @@ export const bookingForm = z.object({
     .regex(/^(?:[a-zA-Z0-9-]+|menu:(?:makeup|skin|hair):[a-z0-9]+(?:-[a-z0-9]+)*)$/),
   client: z.object({
     name: z.string().trim().min(2).max(100),
-    email: z
-      .email()
-      .max(254)
-      .transform((v) => v.toLowerCase()),
+    email: z.string().trim().toLowerCase().pipe(z.union([z.literal(""), z.email().max(254)])).default(""),
     phone: z
       .string()
       .trim()

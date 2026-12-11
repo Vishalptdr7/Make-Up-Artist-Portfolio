@@ -384,11 +384,25 @@ test(
             await response.json();
           assert.equal(artistWhatsAppQueued, false);
           const draft = new URL(whatsAppDraftUrl);
-          assert.equal(draft.origin, "https://wa.me");
-          assert.equal(draft.pathname, "/" + sender.WHATSAPP_ARTIST_NUMBER);
+          assert.equal(draft.origin, "https://api.whatsapp.com");
+          assert.equal(draft.pathname, "/send/");
+          assert.equal(draft.searchParams.get("phone"), sender.WHATSAPP_ARTIST_NUMBER);
           const message = draft.searchParams.get("text") || "";
-          assert.ok(message.includes(inquiryId));
-          assert.ok(message.includes(input.eventDate));
+          const lines = message.split("\n");
+          assert.equal(lines[0], "✨ *RITU'S GLAM | APPOINTMENT INQUIRY* ✨");
+          for (const line of [
+            "👤 *Client Name:* " + input.client.name,
+            "💄 *Service:* " + serviceName,
+            "📅 *Event Date:* " + input.eventDate,
+            "🕐 *Preferred Session:* Morning",
+            "⏰ *Ready By:* " + input.readyByTime,
+            "📍 *Event Venue:* " + input.venueAddress,
+            "📞 *Contact Number:* " + input.client.phone,
+            "💰 *Estimated Amount:* ₹13,540",
+            "🔖 *Inquiry Reference:* " + inquiryId,
+            "🕒 *Booking Status:* Awaiting Confirmation",
+          ]) assert.ok(lines.includes(line), line);
+          assert.equal(lines.at(-1), "Thank you!");
           assert.ok(!message.includes(input.skinTypeAndNotes!));
           assert.ok(
             await Inquiry.exists({

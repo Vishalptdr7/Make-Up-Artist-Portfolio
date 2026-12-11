@@ -21,7 +21,7 @@ import {
 } from "@/components/site-presentation";
 import { brand } from "@/lib/brand";
 import { getPaymentMode } from "@/lib/booking/payment-config";
-import { studioMode } from "@/lib/runtime/config";
+import { canonicalOrigin, studioMode } from "@/lib/runtime/config";
 import { inquiryDeliveryMode } from "@/lib/booking/inquiry-messaging";
 import { privateStorageEnabled } from "@/lib/integrations/r2";
 export const dynamic = "force-dynamic";
@@ -32,10 +32,12 @@ export async function generateMetadata(): Promise<Metadata> {
     ? brandName + " | Bridal & Editorial Makeup Atelier by " + identity.name
     : studioText(seo.title, identity) || brandName;
   const description = studioText(seo.description, identity) || identity.bio;
+  const origin = canonicalOrigin(process.env.APP_URL, true);
   return {
     title: { absolute: title },
     description,
-    openGraph: { title, description, siteName: brandName, type: "website" },
+    ...(origin && { alternates: { canonical: origin + "/" } }),
+    openGraph: { title, description, siteName: brandName, type: "website", url: origin },
   };
 }
 
@@ -141,9 +143,6 @@ export default async function Home({
       <Footer
         website={website}
         hiddenAnchors={hiddenAnchors}
-        hasSampleImages={website.hero.editorialIds.length > 0 || catalog.looks.some((look) =>
-          look.media.coverImageId.startsWith("/images/"),
-        )}
       />
     </>
   );

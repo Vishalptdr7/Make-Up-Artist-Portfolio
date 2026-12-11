@@ -200,25 +200,17 @@ export function Credentials({
     return () => window.clearInterval(timer);
   }, [rotating, move, count]);
 
-  function handleKey(event: KeyboardEvent<HTMLDivElement>) {
-    if (
-      event.target !== event.currentTarget ||
-      event.altKey ||
-      event.metaKey ||
-      event.ctrlKey
-    )
-      return;
-    const keys: Record<string, Movement> = {
-      ArrowLeft: "previous",
-      ArrowRight: "next",
-      Home: "first",
-      End: "last",
-    };
-    const direction = keys[event.key];
-    if (direction) {
-      event.preventDefault();
-      move(direction);
-    }
+  function handleKey(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    const nextIndex = {
+      ArrowLeft: Math.max(0, index - 1),
+      ArrowRight: Math.min(count - 1, index + 1),
+      Home: 0,
+      End: count - 1,
+    }[event.key];
+    if (nextIndex === undefined) return;
+    event.preventDefault();
+    track.current?.children[nextIndex]?.querySelector("button")?.focus();
   }
 
   const active = items.find((item) => item.id === openedId);
@@ -316,8 +308,6 @@ export function Credentials({
             role="group"
             aria-label="Credentials gallery"
             aria-roledescription="carousel"
-            tabIndex={position.next || position.previous ? 0 : -1}
-            onKeyDown={handleKey}
             onPointerEnter={(event) =>
               setHovered(event.pointerType !== "touch")
             }
@@ -342,6 +332,7 @@ export function Credentials({
                   type="button"
                   className="credential-thumb"
                   data-kind={item.kind}
+                  onKeyDown={(event) => handleKey(event, index)}
                   aria-label={`Enlarge ${category(item).toLowerCase()}: ${item.title}`}
                   onClick={(event) => {
                     trigger.current = event.currentTarget;

@@ -51,6 +51,7 @@ import {
   type BeautyMenusRecord,
 } from "./beauty-menus-editor";
 import { parsePrice } from "./beauty-menu-draft";
+import { BookingConfirmation } from "./booking-confirmation";
 const sections = [
   {
     id: "inquiries",
@@ -153,7 +154,7 @@ function rowSub(s: Section, r: Row) {
       serviceName(r),
       r.eventDate,
       label(r.slotLabel),
-      s === "bookings" ? asRow(r.client).name : asRow(r.client).email,
+      s === "bookings" ? asRow(r.client).name : asRow(r.client).email || asRow(r.client).phone,
     ]
       .filter(Boolean)
       .join(" · ");
@@ -243,7 +244,7 @@ function MenuConversion({
           {ranged
             ? "Agree a service price with the client within " + priceRange(lower, upper) + "."
             : "The service price is " + money(lower) + "."}
-          {" "}The booking total includes any quoted extras and seasonal discount.
+          {" "}This price is the final booking total. Include any extras or discounts in the amount agreed with the client.
         </p>
         <div className="studio-fields">
           {ranged && (
@@ -379,16 +380,34 @@ export function Workspace({
   const top = useRef<HTMLHeadingElement>(null);
   const [settingsDirty, setSettingsDirty] = useState(false);
   const [identity, setIdentity] = useState(logo);
+  const [convertedBooking, setConvertedBooking] = useState("");
+  const draftTab = useRef<Window | null>(null);
+  const finishHandoff = useCallback((href: string | null) => {
+    const tab = draftTab.current;
+    draftTab.current = null;
+    if (!tab || tab.closed) return;
+    try {
+      if (tab.location.href !== "about:blank") return;
+      const destination = href ? new URL(href) : null;
+      if (destination?.origin === "https://api.whatsapp.com" && destination.pathname === "/send/") tab.location.replace(destination.href);
+      else tab.close();
+    } catch {
+      // A browser may revoke the tab handle. The confirmed booking keeps its manual link.
+    }
+  }, []);
+  useEffect(() => () => finishHandoff(null), [finishHandoff]);
   const meta = sections.find((s) => s.id === section)!;
   const hasPublishing = section === "portfolio" || section === "credentials";
   const singleton = section === "website" || section === "beauty_menus";
   const reset = useCallback(() => {
+    finishHandoff(null);
     setError("");
     setNotice("");
     setPublishedLink("");
     setPortal("");
+    setConvertedBooking("");
     setPreviews({});
-  }, []);
+  }, [finishHandoff]);
   useEffect(() => {
     const ctrl = new AbortController();
     setLoading(true);
@@ -584,17 +603,33 @@ export function Workspace({
               label(rec.slotLabel) +
               " session on " +
               str(rec.eventDate) +
-              "? The client will owe the full booking balance."
+              "? The client will owe the full booking balance. After confirmation, WhatsApp will open with a message for you to review and send."
           : "Create a new private link? The previous link will expire.",
       )
     )
       return;
     await run(async () => {
-      const result = await action(section, mode, id, terms);
+      if (mode === "convert") {
+        // Reserve a tab while the owner's click still has browser user activation.
+        try {
+          const tab = window.open("about:blank", "_blank");
+          draftTab.current = tab;
+          if (tab) {
+            tab.opener = null;
+            tab.document.title = "Preparing booking confirmation";
+            tab.document.body.textContent = "Preparing your WhatsApp confirmation…";
+          }
+        } catch { finishHandoff(null); }
+      }
+      const result = await action(section, mode, id, terms).catch(error => {
+        finishHandoff(null);
+        throw error;
+      });
+      if (mode === "convert") setConvertedBooking(str(result.bookingId));
       setPortal(window.location.origin + "/portal/" + result.token);
       setNotice(
         mode === "convert"
-          ? "Booking confirmed. Share the new link with your client."
+          ? "Booking confirmed. Review the draft in WhatsApp and press Send. If it didn’t open, use Send WhatsApp Confirmation below."
           : "Private link replaced. Share the new link with your client.",
       );
       setEditor(null);
@@ -848,6 +883,7 @@ export function Workspace({
             </button>
           </div>
         )}
+        {convertedBooking && !editor && <BookingConfirmation key={convertedBooking} id={convertedBooking} onDraftReady={finishHandoff} />}
         {singleton ? (
           loading ? (
             <p className="studio-loading" role="status"><BrandLogo variant="monogram" decorative />Loading {meta.name.toLowerCase()}…</p>
@@ -878,6 +914,7 @@ export function Workspace({
         ) : editor ? (
           <div className="studio-editor">
             <RecordInfo r={rec} type={editor.existing ? section : "services"} />
+            {section === "bookings" && rec.status === "confirmed" && <BookingConfirmation key={id} id={id} />}
             {privateStorage && section === "inquiries" && rows(rec.moodboards).length > 0 && (
               <div className="studio-section">
                 <h2>Moodboards</h2>

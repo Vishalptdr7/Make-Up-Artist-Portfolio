@@ -51,7 +51,7 @@ const instagram = ["INSTAGRAM_ACCESS_TOKEN", "INSTAGRAM_ACCOUNT_ID"];
 const secrets = ["BETTER_AUTH_SECRET", "PORTAL_DELIVERY_SECRET", "CRON_SECRET"];
 const emailAddress = z.email();
 
-function canonicalOrigin(value: string | undefined, secure: boolean) {
+export function canonicalOrigin(value: string | undefined, secure: boolean) {
   if (!value) return undefined;
   try {
     const u = new URL(value);
@@ -63,6 +63,12 @@ function canonicalOrigin(value: string | undefined, secure: boolean) {
       return undefined;
     if (u.username || u.password || u.search || u.hash || u.pathname !== "/")
       return undefined;
+    const hostname = u.hostname.toLowerCase().replace(/\.$/, "");
+    if (secure && (
+      hostname === "localhost" || hostname.endsWith(".localhost") ||
+      /^127\.\d+\.\d+\.\d+$/.test(hostname) || hostname === "[::1]" ||
+      hostname === "0.0.0.0" || hostname === "[::]"
+    )) return undefined;
     return u.origin;
   } catch {
     return undefined;
@@ -130,7 +136,8 @@ export function validateConfiguration(
         invalid.push("BETTER_AUTH_URL");
       if (!emailAddress.safeParse(env.ADMIN_EMAIL).success)
         invalid.push("ADMIN_EMAIL");
-      if (!/^[A-Za-z0-9-]+$/.test(env.TRUSTED_IP_HEADER || ""))
+      const ipHeader = env.TRUSTED_IP_HEADER || "";
+      if (!/^[A-Za-z0-9-]+$/.test(ipHeader) || ipHeader.toLowerCase() === "your-hosts-trusted-ip-header")
         invalid.push("TRUSTED_IP_HEADER");
       for (const key of secrets) {
         const value = env[key] || "";

@@ -60,6 +60,20 @@ export function physicalSlots(slot: Slot) {
 export const activeBlocks = (now: Date) => ({
   $or: [{ expiresAt: { $exists: false } }, { expiresAt: { $gt: now } }],
 });
+function overlappingLabels(slot: Slot): Slot[] {
+  return [...physicalSlots(slot), "full_day"];
+}
+export async function assertSlotAvailable(
+  session: ClientSession, blockDate: string, slot: Slot, checkGoogle = true,
+) {
+  const overlapping = overlappingLabels(slot);
+  if (await AvailabilityBlock.exists({
+    blockDate, slotLabel: { $in: overlapping }, ...activeBlocks(new Date()),
+  }).session(session)) throw slotConflict();
+  if (checkGoogle && await CalendarSnapshot.exists({
+    _id: "studio", busyKeys: { $in: overlapping.map(label => blockDate + "/" + label) },
+  }).session(session)) throw slotConflict();
+}
 export async function claimSlot(
   session: ClientSession,
   args: {
@@ -72,34 +86,15 @@ export async function claimSlot(
     expiresAt?: Date;
   },
 ) {
-  const intersect = {
-    blockDate: args.blockDate,
-    occupiedSlots: { $in: [...physicalSlots(args.slotLabel)] },
-  };
-  const now = new Date();
-  if (args.source !== "google_calendar") {
-    const requested = physicalSlots(args.slotLabel).map(
-      (slot) => args.blockDate + "/" + slot,
-    );
-    if (
-      await CalendarSnapshot.exists({
-        _id: "studio",
-        busyKeys: { $in: requested },
-      }).session(session)
-    )
-      throw slotConflict();
-  }
+  await assertSlotAvailable(session, args.blockDate, args.slotLabel, args.source !== "google_calendar");
   await AvailabilityBlock.deleteMany(
-    { ...intersect, expiresAt: { $lte: now } },
+    {
+      blockDate: args.blockDate,
+      slotLabel: { $in: overlappingLabels(args.slotLabel) },
+      expiresAt: { $lte: new Date() },
+    },
     { session },
   );
-  if (
-    await AvailabilityBlock.exists({
-      ...intersect,
-      ...activeBlocks(now),
-    }).session(session)
-  )
-    throw slotConflict();
   try {
     const [block] = await AvailabilityBlock.create(
       [{ ...args, occupiedSlots: [...physicalSlots(args.slotLabel)] }],

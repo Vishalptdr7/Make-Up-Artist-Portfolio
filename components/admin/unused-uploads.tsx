@@ -46,7 +46,7 @@ export function UnusedUploads() {
           <div key={item.id} className="studio-media-field" style={{ minWidth: 0, overflowWrap: "anywhere" }}>
             {item.kind === "image"
               ? <img loading="lazy" alt="Upload preview" src={mediaUrl(item.id, 320)} style={{ width: "100%", height: 150, objectFit: "contain" }} />
-              : <video controls preload="metadata" src={mediaUrl(item.id, 320, true)} style={{ width: "100%", maxHeight: 150 }} />}
+              : <video controls muted aria-label="Unused reel preview" preload="metadata" src={mediaUrl(item.id, 320, true)} style={{ width: "100%", maxHeight: 150 }} />}
             <small>{item.id} · {new Date(item.created).toLocaleDateString()}</small>
             <button type="button" className="studio-text studio-delete" disabled={busy} onClick={() => void refresh(item)}>
               Permanently delete file

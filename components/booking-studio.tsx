@@ -1,7 +1,8 @@
 "use client";
 
 import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { CalendarDays, Check, Clock3, Minus, Plus } from "lucide-react";
+import dynamic from "next/dynamic";
+import { CalendarDays, Check, Clock3, MessageCircle, Minus, Plus } from "lucide-react";
 import type { Catalog, Package } from "@/lib/catalog/types";
 import { calculateBeautyEstimate, guestRateMinor, type BeautyBookingOption } from "@/lib/catalog/beauty-booking";
 import type { SectionCopy, WebsiteSettings } from "@/lib/catalog/website";
@@ -38,6 +39,46 @@ import {
   type Slot,
 } from "./studio-calendar";
 import "./studio.css";
+import { whatsAppDraftLink } from "@/lib/booking/whatsapp-link";
+
+function InquiryWhatsAppActions({ draftUrl }: { draftUrl: string }) {
+  const [feedback, setFeedback] = useState("");
+  const draftText = useRef<HTMLTextAreaElement>(null);
+  const url = new URL(draftUrl);
+  const message = url.searchParams.get("text") ?? "";
+  // An already-open receipt may still have a wa.me link from before the update.
+  const href = url.hostname === "wa.me"
+    ? whatsAppDraftLink(url.pathname.slice(1), message)
+    : draftUrl;
+
+  async function copyMessage() {
+    try {
+      await navigator.clipboard.writeText(message);
+      setFeedback("Copied. Paste the message into WhatsApp.");
+    } catch {
+      draftText.current?.focus();
+      draftText.current?.select();
+      setFeedback("Use your device’s Copy command, then paste into WhatsApp.");
+    }
+  }
+
+  return <>
+    <a className="bs-btn" href={href} target="_blank" rel="noopener noreferrer">
+      Message the artist on WhatsApp
+    </a>
+    <details className="w-full">
+      <summary className="cursor-pointer">View or copy inquiry message</summary>
+      <label className="bs-field my-3">
+        Original message
+        <textarea ref={draftText} value={message} readOnly rows={6} />
+      </label>
+      <button type="button" className="bs-btn secondary" onClick={copyMessage}>Copy message</button>
+      <p role="status">{feedback}</p>
+    </details>
+  </>;
+}
+
+const StudioChat = dynamic(() => import("./studio-chat"));
 
 const rupees = new Intl.NumberFormat("en-IN", {
   style: "currency",
@@ -215,6 +256,7 @@ export default function BookingStudio({
       : paymentMode;
   const canPay = mode === "test" || mode === "live";
   const {offer, refreshOffer} = useCurrentBookingOffer(initialOffer, !catalog.demo && website.sections.booking.visible);
+  const [chatOpen, setChatOpen] = useState(false);
   const [method, setMethod] = useState<PaymentMethod>("any");
   const [packageId, setPackageId] = useState(catalog.packages[0]?.id ?? beautyOptions[0]?.id ?? "");
   const menuGroups = useMemo(() => {
@@ -296,6 +338,13 @@ export default function BookingStudio({
     !availability.error &&
     !selectionBusy &&
     date.slice(0, 7) === month;
+
+  useEffect(() => {
+    if (!selectionBusy || held || receipt || busy) return;
+    setDate("");
+    setStage("event");
+    setProblem("This slot is booked. Choose another time slot or date.");
+  }, [selectionBusy, held, receipt, busy]);
 
   useEffect(() => {
     if (!held || receipt) return;
@@ -387,6 +436,12 @@ export default function BookingStudio({
       setStage("event");
       return;
     }
+    if (!liveDate) {
+      setProblem(selectionBusy ? "This slot is booked. Choose another time slot or date." : "Check live availability before continuing.");
+      setStage("event");
+      focusStep();
+      return;
+    }
     if (stage === "event") {
       refreshOffer();
       setStage("contact");
@@ -413,10 +468,6 @@ export default function BookingStudio({
     }
     if (reserving && timingIssue) {
       setProblem(timingIssue);
-      return;
-    }
-    if (reserving && !liveDate) {
-      setProblem("Check live availability before reserving a date.");
       return;
     }
     const payload = {
@@ -514,6 +565,7 @@ export default function BookingStudio({
       if (error instanceof BookingApiError && error.status === 410)
         holdAttempt.current = null;
       if (/reserved|booked|unavailable slot/i.test(message)) {
+        setDate("");
         setRevision((n) => n + 1);
         setStage("event");
         focusStep();
@@ -555,6 +607,151 @@ export default function BookingStudio({
     focusStep();
   }
 
+  function servicePicker(inChat = false) {
+    return (
+      <label className="bs-field">
+        Service package
+        <select
+          id={inChat ? "chat-service" : "event-service"}
+          value={packageId}
+          aria-describedby={!inChat && beauty ? "bs-menu-selection" : undefined}
+          onChange={(e) => {
+            setPackageId(e.target.value);
+            setProblem("");
+          }}
+        >
+          {menuGroups.map(group => (
+            <optgroup key={group[0].menuKey} label={group[0].categoryTitle}>
+              {group.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}
+            </optgroup>
+          ))}
+          {catalog.packages.length > 0 && (
+            <optgroup label="Studio packages">
+              {catalog.packages.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </optgroup>
+          )}
+        </select>
+      </label>
+    );
+  }
+
+  function availabilityPicker(inChat = false) {
+    return (
+      <>
+        <fieldset className="bs-slot">
+          <legend>Artist availability</legend>
+          <div>
+            {(Object.keys(slotNames) as Slot[]).map(
+              (label) => (
+                <label key={label}>
+                  <input
+                    type="radio"
+                    name={inChat ? "chat-slot" : "slot"}
+                    value={label}
+                    checked={label === slot}
+                    onChange={() => {
+                      setSlot(label);
+                      setProblem("");
+                    }}
+                  />
+                  <span>{slotNames[label]}</span>
+                </label>
+              ),
+            )}
+          </div>
+        </fieldset>
+        <StudioCalendar
+          date={date}
+          month={month}
+          slot={slot}
+          today={today}
+          blocks={availability?.blocks ?? []}
+          loaded={catalog.demo || !!availability}
+          preview={catalog.demo}
+          error={availability?.error ?? false}
+          onDate={(value) => {
+            setDate(value);
+            setProblem("");
+          }}
+          onMonth={chooseMonth}
+          onRefresh={() => setRevision((n) => n + 1)}
+        />
+      </>
+    );
+  }
+
+  function estimateFields(inChat = false) {
+    return (
+      <div className="bs-field-grid">
+        <label className="bs-field">
+          Ready by
+          <input
+            type="time"
+            value={ready}
+            required
+            onChange={(e) => setReady(e.target.value)}
+          />
+        </label>
+        <label className="bs-field">
+          Venue distance (km)
+          <input
+            type="number"
+            min="0"
+            max="2000"
+            step="0.1"
+            required
+            value={distance}
+            onChange={(e) => setDistance(e.target.value)}
+          />
+        </label>
+        <div className="bs-field bs-guests">
+          <label htmlFor={inChat ? "chat-guests" : "bs-guests"}>
+            Additional guests
+          </label>
+          <div>
+            <button
+              type="button"
+              aria-label="Remove one guest"
+              disabled={!guests}
+              onClick={() => setGuests((n) => n - 1)}
+            >
+              <Minus size={16} />
+            </button>
+            <input
+              id={inChat ? "chat-guests" : "bs-guests"}
+              type="number"
+              min="0"
+              max="50"
+              step="1"
+              value={guests}
+              onChange={(e) =>
+                setGuests(
+                  Math.min(
+                    50,
+                    Math.max(
+                      0,
+                      Math.trunc(
+                        Number(e.target.value) || 0,
+                      ),
+                    ),
+                  ),
+                )
+              }
+            />
+            <button
+              type="button"
+              aria-label="Add one guest"
+              disabled={guests >= 50}
+              onClick={() => setGuests((n) => n + 1)}
+            >
+              <Plus size={16} />
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <>
       {website.sections.services.visible && (
@@ -575,6 +772,38 @@ export default function BookingStudio({
             </div>
             {website.sections.booking.intro && <p>{website.sections.booking.intro}</p>}
           </div>
+          {pkg && quote && !held && !receipt && stage === "event" && (
+            <div className="mb-6">
+              <button type="button" className="bs-btn secondary" aria-haspopup="dialog"
+                onClick={() => setChatOpen(true)}>
+                <MessageCircle size={17} aria-hidden /> Ask the studio
+              </button>
+              {chatOpen && (
+                <StudioChat
+                  beautyOptions={beautyOptions}
+                  packages={catalog.packages}
+                  onChooseService={id => {
+                    setPackageId(id);
+                    setProblem("");
+                  }}
+                  servicePicker={servicePicker(true)}
+                  servicePrice={moneyRange(pkg.basePriceMinor, beauty?.maxPriceMinor)}
+                  serviceDescription={pkg.description}
+                  estimateFields={estimateFields(true)}
+                  estimate={moneyRange(displayedTotal, displayedMax, true)}
+                  availabilityPicker={availabilityPicker(true)}
+                  selectedDate={date ? displayDate(date) + " · " + slotNames[slot] : ""}
+                  availabilityStatus={catalog.demo || !availability || availability.error ? "unknown" : selectionBusy ? "booked" : "open"}
+                  whatsapp={website.brand.whatsapp}
+                  onClose={() => setChatOpen(false)}
+                  onContinue={() => {
+                    setChatOpen(false);
+                    focusStep();
+                  }}
+                />
+              )}
+            </div>
+          )}
           {pkg && offer && !held && !receipt && <SeasonalOffer offer={offer} timezone={timezone} />}
           {!pkg || !quote ? (
             <p>
@@ -598,15 +827,15 @@ export default function BookingStudio({
                       <dd>{money(receipt.order.totalAmountMinor)}</dd>
                       <dt>Event date</dt>
                       <dd>{displayDate(date)}</dd>
-                      <dt>Booking email</dt>
-                      <dd>{client.email}</dd>
+                      <dt>Booking contact</dt>
+                      <dd>{client.email || client.phone}</dd>
                     </dl>
                   </div>
                 ) : receipt?.type === "complimentary" ? (
                   <div className="bs-status-panel" role="status">
                     <span className="bs-status-icon"><Check size={24} /></span>
                     <h3>Your complimentary booking is confirmed.</h3>
-                    <p>Your date is reserved under {client.email}. Keep this reference for any questions about your booking.</p>
+                    <p>Your date is reserved under {client.name}. Keep this reference for any questions about your booking.</p>
                     <dl>
                       <dt>Booking reference</dt><dd>{receipt.order.bookingCode}</dd>
                       <dt>Event date</dt><dd>{displayDate(date)} · {slotNames[slot]}</dd>
@@ -634,7 +863,7 @@ export default function BookingStudio({
                       <dt>Event date</dt>
                       <dd>{displayDate(date)}</dd>
                       <dt>Contact</dt>
-                      <dd>{client.email}</dd>
+                      <dd>{client.email || client.phone}</dd>
                       {savedMenu && <>
                         <dt>Selected service</dt><dd>{savedMenu.name}</dd>
                         <dt>Service price</dt><dd>{moneyRange(savedMenu.minPriceMinor, savedMenu.maxPriceMinor)}</dd>
@@ -643,9 +872,7 @@ export default function BookingStudio({
                       <dt>Saved estimate</dt><dd>{moneyRange(receipt.totalAmountMinor, displayedMax, true)}</dd>
                     </dl>
                     {receipt.whatsAppDraftUrl && (
-                      <a className="bs-btn" href={receipt.whatsAppDraftUrl} target="_blank" rel="noopener noreferrer">
-                        Message the artist on WhatsApp
-                      </a>
+                      <InquiryWhatsAppActions draftUrl={receipt.whatsAppDraftUrl} />
                     )}
                     <button className="bs-btn secondary" onClick={newRequest}>
                       Start another inquiry
@@ -725,29 +952,7 @@ export default function BookingStudio({
                               Preview the sample quote below. Inquiries and file uploads are unavailable in preview.
                             </p>
                           )}
-                          <label className="bs-field">
-                            Service package
-                            <select
-                              id="event-service"
-                              value={packageId}
-                              aria-describedby={beauty ? "bs-menu-selection" : undefined}
-                              onChange={(e) => {
-                                setPackageId(e.target.value);
-                                setProblem("");
-                              }}
-                            >
-                              {menuGroups.map(group => (
-                                <optgroup key={group[0].menuKey} label={group[0].categoryTitle}>
-                                  {group.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}
-                                </optgroup>
-                              ))}
-                              {catalog.packages.length > 0 && (
-                                <optgroup label="Studio packages">
-                                  {catalog.packages.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                                </optgroup>
-                              )}
-                            </select>
-                          </label>
+                          {servicePicker()}
                           {beauty && <p className="bs-menu-selection" id="bs-menu-selection">
                             {beauty.categoryTitle} · {moneyRange(beauty.basePriceMinor, beauty.maxPriceMinor)}.
                             {" "}Send an inquiry to confirm your service price and appointment time.
@@ -758,117 +963,8 @@ export default function BookingStudio({
                               <strong>{moneyRange(displayedTotal, displayedMax, true)}</strong>
                             </a>
                           )}
-                          <fieldset className="bs-slot">
-                            <legend>Artist availability</legend>
-                            <div>
-                              {(Object.keys(slotNames) as Slot[]).map(
-                                (label) => (
-                                  <label key={label}>
-                                    <input
-                                      type="radio"
-                                      name="slot"
-                                      value={label}
-                                      checked={label === slot}
-                                      onChange={() => {
-                                        setSlot(label);
-                                        setProblem("");
-                                      }}
-                                    />
-                                    <span>{slotNames[label]}</span>
-                                  </label>
-                                ),
-                              )}
-                            </div>
-                          </fieldset>
-                          <StudioCalendar
-                            date={date}
-                            month={month}
-                            slot={slot}
-                            today={today}
-                            blocks={availability?.blocks ?? []}
-                            loaded={catalog.demo || !!availability}
-                            preview={catalog.demo}
-                            error={availability?.error ?? false}
-                            onDate={(value) => {
-                              setDate(value);
-                              setProblem("");
-                            }}
-                            onMonth={chooseMonth}
-                            onRefresh={() => setRevision((n) => n + 1)}
-                          />
-                          <div className="bs-field-grid">
-                            <label className="bs-field">
-                              Ready by
-                              <input
-                                type="time"
-                                value={ready}
-                                required
-                                onChange={(e) => setReady(e.target.value)}
-                              />
-                            </label>
-                            <label className="bs-field">
-                              Venue distance (km)
-                              <input
-                                type="number"
-                                min="0"
-                                max="2000"
-                                step="0.1"
-                                required
-                                value={distance}
-                                onChange={(e) => setDistance(e.target.value)}
-                              />
-                            </label>
-                            <div className="bs-field bs-guests">
-                              <label htmlFor="bs-guests">
-                                Additional guests
-                              </label>
-                              <div>
-                                <button
-                                  type="button"
-                                  aria-label="Remove one guest"
-                                  disabled={!guests}
-                                  onClick={() => setGuests((n) => n - 1)}
-                                >
-                                  <Minus size={16} />
-                                </button>
-                                <input
-                                  id="bs-guests"
-                                  type="number"
-                                  min="0"
-                                  max="50"
-                                  step="1"
-                                  value={guests}
-                                  onChange={(e) =>
-                                    setGuests(
-                                      Math.min(
-                                        50,
-                                        Math.max(
-                                          0,
-                                          Math.trunc(
-                                            Number(e.target.value) || 0,
-                                          ),
-                                        ),
-                                      ),
-                                    )
-                                  }
-                                />
-                                <button
-                                  type="button"
-                                  aria-label="Add one guest"
-                                  disabled={guests >= 50}
-                                  onClick={() => setGuests((n) => n + 1)}
-                                >
-                                  <Plus size={16} />
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-                          {selectionBusy && (
-                            <p className="bs-timing-note" role="status">
-                              This slot is booked. Send an inquiry about other
-                              timings or choose another date.
-                            </p>
-                          )}
+                          {availabilityPicker()}
+                          {estimateFields()}
                           {timingIssue && !catalog.demo && (
                             <p className="bs-timing-note" role="status">
                               {timingIssue}
@@ -877,7 +973,7 @@ export default function BookingStudio({
                           <button
                             type="submit"
                             className="bs-btn"
-                            disabled={catalog.demo}
+                            disabled={catalog.demo || !liveDate}
                           >
                             {catalog.demo
                               ? "Booking unavailable in preview"
@@ -916,11 +1012,11 @@ export default function BookingStudio({
                           </label>
                           <div className="bs-field-grid bs-pair">
                             <label className="bs-field">
-                              Email address
+                              Email address (optional)
                               <input
                                 type="email"
                                 autoComplete="email"
-                                required
+                                placeholder="you@example.com"
                                 maxLength={254}
                                 value={client.email}
                                 onChange={(e) =>
@@ -987,8 +1083,8 @@ export default function BookingStudio({
                             </p>
                           )}
                           <p className="bs-submit-hint">
-                            {selectionBusy
-                              ? "This slot is booked. Send a free inquiry to discuss alternative timings."
+                            {!liveDate
+                              ? "Edit your event and choose an available slot to continue."
                               : inquiryOnly
                                 ? "The artist will confirm the final service price and appointment time after your inquiry."
                               : complimentary
@@ -1007,7 +1103,7 @@ export default function BookingStudio({
                             <button
                               type="submit"
                               value="inquiry"
-                              disabled={uploadBusy || busy}
+                              disabled={uploadBusy || busy || !liveDate}
                               className={inquiryOnly ? "bs-btn" : "bs-btn secondary"}
                             >
                               {busy ? "Please wait…" : "Send inquiry"}
@@ -1029,11 +1125,6 @@ export default function BookingStudio({
                           </div>
                           {timingIssue && (
                             <p className="bs-submit-hint">{timingIssue}</p>
-                          )}
-                          {!inquiryOnly && !liveDate && !selectionBusy && (
-                            <p className="bs-submit-hint">
-                              Check live availability before reserving a date.
-                            </p>
                           )}
                         </>
                       )}

@@ -20,7 +20,7 @@ import {
 import { paymentKeys } from "../integrations/razorpay";
 import { inquiryChatDraft, inquiryDeliveryMode } from "./inquiry-messaging";
 import { ApiError, isDuplicate, requiredEnv } from "./http";
-import { claimSlot, nextBookingCode, transaction } from "./locks";
+import { assertSlotAvailable, claimSlot, nextBookingCode, transaction } from "./locks";
 import { getPortalBooking, hashPortalToken, makePortalToken } from "./portal";
 import { queueConfirmation } from "./confirmation";
 import { ensurePaymentOrder } from "./orders";
@@ -208,6 +208,7 @@ export async function sendInquiry(input: BookingForm, rawKey?: string | null) {
         const previous = await replay(session);
         if (previous) return previous;
       }
+      await assertSlotAvailable(session, input.eventDate, input.slotLabel);
       const quote = await studioQuote(input.packageId, input, session);
       const [inquiry] = await Inquiry.create(
         [
@@ -404,7 +405,7 @@ async function reserve(
         ],
         { session },
       );
-      if (token) await queueConfirmation(booking._id, token, session);
+      if (token) await queueConfirmation(booking._id, token, booking.client.email, session);
       return booking;
     });
   } catch (error) {

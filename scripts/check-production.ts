@@ -24,7 +24,7 @@ async function check() {
   } else {
     await checkStudioReadiness(true, true);
     console.log(
-      "Production configuration, MongoDB transactions and indexes are ready.",
+      "Production configuration, MongoDB transactions, indexes and studio pricing rules are ready.",
     );
   }
 }

@@ -2,6 +2,7 @@
 import type { NextConfig } from "next";
 
 const config: NextConfig = {
+  devIndicators: false,
   // Bound page generation memory on small build hosts and high-core laptops.
   experimental: { cpus: 2 },
   serverExternalPackages: [

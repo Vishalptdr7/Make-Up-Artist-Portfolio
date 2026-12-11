@@ -29,6 +29,7 @@ export function buildBeautyBookingOptions(categories: PublicCategory[]) {
         id,
         slug: id,
         name: service.name,
+        description: service.speciality,
         menuKey: category.key,
         categoryTitle: category.title,
         basePriceMinor: service.minPriceMinor,

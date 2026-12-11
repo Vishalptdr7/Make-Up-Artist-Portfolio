@@ -123,7 +123,7 @@ export async function applyRazorpayEvent(raw: unknown) {
             { $set: { status: "converted" } },
             { session },
           );
-        await queueConfirmation(booking._id, token, session);
+        await queueConfirmation(booking._id, token, booking.client.email, session);
       } else {
         if (booking.cancelledAt)
           refundReason =

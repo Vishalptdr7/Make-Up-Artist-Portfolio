@@ -7,7 +7,7 @@ import { ApiError } from "./http";
 import { claimSlot, nextBookingCode, transaction } from "./locks";
 import { hashPortalToken, makePortalToken } from "./portal";
 import { calendarDay, futureDate, slotSchema, type Slot } from "./validation";
-import { calculateQuote, slotTimingIssue } from "../pricing/calculate";
+import { slotTimingIssue } from "../pricing/calculate";
 
 const idSchema = z.string().regex(/^[0-9a-f]{24}$/i);
 export async function blockDate(date: string, slot: Slot, notes = "") {
@@ -62,13 +62,20 @@ export async function convertInquiry(id: string, agreement?: unknown) {
       const agreed = menuAgreement.safeParse(agreement);
       if (!agreed.success)
         throw new ApiError(422, "Enter the agreed appointment duration and service price before confirming.");
-      const base = agreed.data.basePriceMinor ?? (selection.minPriceMinor === selection.maxPriceMinor ? selection.minPriceMinor : undefined);
-      if (base == null || base < selection.minPriceMinor || base > selection.maxPriceMinor)
+      const agreedTotal = agreed.data.basePriceMinor ?? (selection.minPriceMinor === selection.maxPriceMinor ? selection.minPriceMinor : undefined);
+      if (agreedTotal == null || agreedTotal < selection.minPriceMinor || agreedTotal > selection.maxPriceMinor)
         throw new ApiError(422, "Enter the agreed service price within the range quoted to the client.");
-      if (!snapshot.quoteTerms) throw new ApiError(409, "This inquiry has no saved booking terms.");
       durationMins = agreed.data.durationMins;
-      const terms = { ...snapshot.quoteTerms, earlyFeeMinor:0, durationMins, depositPercent:0 };
-      pricing = calculateQuote({ ...terms, basePriceMinor:base }, terms, inquiry, pricing.appliedOffer);
+      pricing = {
+        baseMinor: agreedTotal,
+        guestsMinor: 0,
+        travelMinor: 0,
+        earlyMinor: 0,
+        depositMinor: 0,
+        totalAmountMinor: agreedTotal,
+        balanceDueMinor: agreedTotal,
+        currency: "INR",
+      };
       selection = { ...selection, durationMins };
     } else if (agreement != null) {
       throw new ApiError(400, "This package already has agreed booking terms.");

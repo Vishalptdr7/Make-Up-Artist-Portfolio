@@ -7,7 +7,9 @@ import {
   Outbox,
   Payment,
   RateWindow,
+  SiteContent,
 } from "../db/models";
+import { pricingRulesSchema } from "../booking/validation";
 import { validateConfiguration, type StudioMode } from "./config";
 
 export class StudioReadinessError extends Error {
@@ -99,7 +101,7 @@ async function verifyDatabase() {
 type Probe = { promise: Promise<void>; until: number };
 let cached: Probe | undefined;
 
-export async function checkStudioReadiness(
+export async function checkDatabaseReadiness(
   productionOnly = false,
   force = false,
 ): Promise<StudioMode> {
@@ -119,5 +121,16 @@ export async function checkStudioReadiness(
     cached = probe;
   }
   await cached.promise;
+  return mode;
+}
+
+export async function checkStudioReadiness(productionOnly = false, force = false) {
+  const mode = await checkDatabaseReadiness(productionOnly, force);
+  if (mode === "production") {
+    const document = await SiteContent.findOne({ sectionKey: "pricing_rules" })
+      .select("payload").maxTimeMS(4000).lean();
+    if (!pricingRulesSchema.safeParse(document?.payload).success)
+      throw new StudioReadinessError("studio pricing rules");
+  }
   return mode;
 }

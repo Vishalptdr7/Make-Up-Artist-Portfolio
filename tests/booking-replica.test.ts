@@ -389,21 +389,30 @@ test(
         assert.deepEqual(result, { busySlots: 2, conflicts: 1 });
         await unblockDate(String(local._id));
         await assert.rejects(createHold(input, randomUUID()), conflict);
+        await assert.rejects(sendInquiry(input), conflict);
         googleBusy = [];
         await syncGoogleCalendar();
         assert.equal((await createHold(input, randomUUID())).amount, 26000);
       },
     );
     await t.test(
-      "free inquiries can request busy or overnight dates while confirmation requires an available, fitting interval",
+      "inquiries reject booked shifts and preserve existing receipts when availability changes",
       async () => {
         const input = {
           ...form(17),
           slotLabel: "full_day" as const,
           readyByTime: "00:30",
         };
+        const key = randomUUID();
+        const result = await sendInquiry(input, key);
         const reserved = await blockDate(input.eventDate, "full_day");
-        const result = await sendInquiry(input);
+        const jobs = await Outbox.countDocuments();
+        for (const slotLabel of ["morning", "evening", "full_day"] as const) {
+          await assert.rejects(sendInquiry({ ...input, slotLabel }), conflict);
+        }
+        assert.equal((await sendInquiry(input, key)).inquiryId, result.inquiryId);
+        assert.equal(await Inquiry.countDocuments({ eventDate: input.eventDate }), 1);
+        assert.equal(await Outbox.countDocuments(), jobs);
         const timing = (e: unknown) =>
           e instanceof ApiError && e.status === 422;
         await assert.rejects(createHold(input, randomUUID()), timing);
@@ -415,8 +424,20 @@ test(
         await assert.rejects(convertInquiry(result.inquiryId), conflict);
         await unblockDate(String(reserved._id));
         assert.ok((await convertInquiry(result.inquiryId)).token);
+        await assert.rejects(sendInquiry({ ...input, slotLabel: "morning" }), conflict);
+        await assert.rejects(sendInquiry(input), conflict);
+        assert.ok((await sendInquiry({ ...input, slotLabel: "evening" })).inquiryId);
       },
     );
+    await t.test("inquiry availability reflects evening blocks and ignores expired holds before TTL cleanup", async () => {
+      const input = form(28);
+      const blocked = await blockDate(input.eventDate, "evening");
+      await assert.rejects(sendInquiry({ ...input, slotLabel: "evening" }), conflict);
+      await assert.rejects(sendInquiry({ ...input, slotLabel: "full_day" }), conflict);
+      assert.ok((await sendInquiry({ ...input, slotLabel: "morning" })).inquiryId);
+      await AvailabilityBlock.updateOne({ _id: blocked._id }, { $set: { expiresAt: new Date(Date.now() - 1000) } });
+      assert.ok((await sendInquiry({ ...input, slotLabel: "full_day" })).inquiryId);
+    });
     await t.test(
       "a newly imported external conflict during checkout releases the hold and queues a refund",
       async () => {

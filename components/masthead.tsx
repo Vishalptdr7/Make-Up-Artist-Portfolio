@@ -121,11 +121,9 @@ export function Masthead({
   );
 }
 export function Footer({
-  hasSampleImages,
   website,
   hiddenAnchors,
 }: {
-  hasSampleImages: boolean;
   website: WebsiteSettings;
   hiddenAnchors: string[];
 }) {
@@ -172,13 +170,7 @@ export function Footer({
             </div>
           )}
           <small className="footer-credit">
-              {studioText(footer.copyright, brand)}
-              {hasSampleImages && (
-                <span className="asset-credit">
-                  Preview collection includes AI-generated editorial
-                  photography.
-                </span>
-              )}
+            {studioText(footer.copyright, brand)}
           </small>
         </div>
       </footer>

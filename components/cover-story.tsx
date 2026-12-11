@@ -1,7 +1,7 @@
 "use client";
 import Image, { getImageProps } from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { ArrowDown, ChevronLeft, ChevronRight, CalendarDays, Pause, Play } from "lucide-react";
+import { ArrowDown, CalendarDays } from "lucide-react";
 import { heroPortraits } from "@/lib/catalog/hero-portraits";
 import type { Look } from "@/lib/catalog/types";
 import type { WebsiteSettings } from "@/lib/catalog/website";
@@ -196,33 +196,6 @@ export function CoverStory({
           {story && (
             <div className="story-nav" role="group" aria-label="Featured photograph">
               <span aria-live={playing ? "off" : "polite"}>{story.name}</span>
-              {stories.length > 1 && (
-                <>
-                  <div className="story-count">
-                    <b>{String(index + 1).padStart(2, "0")}</b>
-                    <i />
-                    {String(stories.length).padStart(2, "0")}
-                  </div>
-                  <button type="button" aria-label={playing ? "Pause slideshow" : "Play slideshow"}
-                    onClick={() => setPlaying(value => !value)}>
-                    {playing ? <Pause size={15} /> : <Play size={15} />}
-                  </button>
-                  <button
-                    onClick={() =>
-                      setIndex((index + stories.length - 1) % stories.length)
-                    }
-                    aria-label="Previous photograph"
-                  >
-                    <ChevronLeft size={16} />
-                  </button>
-                  <button
-                    onClick={() => setIndex((index + 1) % stories.length)}
-                    aria-label="Next photograph"
-                  >
-                    <ChevronRight size={16} />
-                  </button>
-                </>
-              )}
             </div>
           )}
         </div>

@@ -50,6 +50,7 @@ async function deliver(job: InstanceType<typeof Outbox>) {
     await removeBookingFromGoogle(booking);
     return;
   }
+  if ((job.kind === "confirmation" || job.kind === "refund_notice") && !booking.client.email) return;
   if (job.kind === "confirmation") {
     if (!job.sealedToken) throw new Error("Email delivery token missing");
     const rawToken = unsealToken(job.sealedToken);
@@ -125,6 +126,7 @@ async function deliver(job: InstanceType<typeof Outbox>) {
       { $set: { status: "refunded", refundId: refund.id } },
       { session },
     );
+    if (!booking.client.email) return;
     await Outbox.updateOne(
       { key: "refund-notice-" + payment._id },
       {

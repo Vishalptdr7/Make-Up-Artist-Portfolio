@@ -9,7 +9,7 @@ const configuration = z.object({
     .string()
     .min(1)
     .max(4096)
-    .regex(/^[A-Za-z0-9_.|~+\/-]+=*$/),
+    .regex(/^[A-Za-z0-9_.|~+/-]+=*$/),
   WHATSAPP_PHONE_NUMBER_ID: z.string().regex(/^[1-9]\d{0,29}$/),
   WHATSAPP_ARTIST_NUMBER: artistNumber,
   WHATSAPP_TEMPLATE_NAME: z
