@@ -1,0 +1,38 @@
+node_modules/
+.next/
+.env*
+!.env.example
+*.tsbuildinfo
+*.log
+coverage/
+
+# Dependencies
+
+.pnp
+.pnp.*
+
+# Next.js & build outputs
+
+out/
+build/
+next-env.d.ts
+
+
+# Environment & secrets (keep .env.example tracked)
+
+.npmrc
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Testing & logs
+
+npm-debug.log*
+
+# Deployment & local tools
+.vercel/
+
+# OS files
+.DS_Store
+Thumbs.db

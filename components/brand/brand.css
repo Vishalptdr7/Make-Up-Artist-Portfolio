@@ -1,0 +1,60 @@
+/* Intrinsic view boxes reserve space even before the rest of the page hydrates. */
+.rg-logo,
+.rg-logo[data-tone=light] {
+  --rg-ink: #241c19;
+  --rg-gold: #936626;
+  --rg-rose: #96544a;
+}
+html[data-theme=dark] .rg-logo[data-tone=auto],
+.site-footer .rg-logo[data-tone=auto],
+.rg-logo[data-tone=dark] {
+  --rg-ink: #fff6e9;
+  --rg-gold: #edca8c;
+  --rg-rose: #e7a899;
+}
+.rg-logo { display: block; width: 100%; height: auto; max-width: 100%; }
+.rg-identity {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  gap: .45rem;
+}
+.rg-identity .rg-logo { width: clamp(7.5rem,calc(var(--rg-height) * 1.64),12rem); height: auto; flex: none; }
+.rg-identity .rg-stacked { width: clamp(6.5rem,calc(var(--rg-height) * 1.34),10rem); }
+.rg-identity :is(.rg-compact,.rg-monogram) { display: none; }
+.rg-identity .rg-byline {
+  font: 500 .69rem/1.45 var(--font-sans);
+  letter-spacing: .055em;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.rg-upload { width: auto; height: var(--rg-height); max-width: 100%; object-fit: contain; }
+.mast .rg-upload { max-height: 64px; max-width: min(26vw,13rem); }
+.mast .rg-identity[data-custom=false] .rg-byline { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.mast .rg-identity[data-custom=true] { flex-direction: row; gap: .6rem; }
+.mast .rg-identity[data-custom=true] .rg-byline { max-width: 12rem; }
+.mast .wordmark { min-height: 44px; }
+.site-footer .rg-upload { max-height: 90px; }
+.studio-sidebar .rg-identity { width: 100%; }
+.studio-sidebar .rg-upload { max-height: 82px; }
+.studio-top .rg-upload { max-height: 76px; }
+.studio-entry .rg-identity { gap: .75rem; }
+.studio-logo-control .rg-identity { justify-self: start; padding: 1rem; }
+.studio-loading .rg-logo { display: inline-block; width: 2.1rem; vertical-align: middle; margin-right: .7rem; }
+@media (max-width: 800px) {
+  .studio-sidebar .rg-identity { align-items: flex-start; }
+  .studio-sidebar .rg-identity .rg-horizontal { width: 8rem; }
+}
+@media (max-width: 700px) {
+  .mast .rg-identity .rg-horizontal { display: none; }
+  .mast .rg-identity .rg-compact { display: block; width: 7.4rem; }
+  .mast .rg-identity[data-custom=true] .rg-byline { display: none; }
+  .mast .rg-upload { max-height: 46px; max-width: 29vw; }
+  .mast .rg-identity { gap: 0; }
+}
+@media (max-width: 350px) {
+  .mast .rg-identity .rg-compact { display: none; }
+  .mast .rg-identity .rg-monogram { display: block; width: 3.1rem; }
+}

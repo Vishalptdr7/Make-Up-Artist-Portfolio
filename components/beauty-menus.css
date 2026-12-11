@@ -1,0 +1,228 @@
+.beauty-menus {
+  padding-block: clamp(3.75rem, 7vw, 6.75rem);
+  border-block-end: 1px solid var(--line);
+  color: var(--color-espresso);
+  background: var(--color-ivory);
+}
+.beauty-menus .beauty-menus-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem 2rem;
+  flex-wrap: wrap;
+  margin-bottom: clamp(1.5rem, 3vw, 2.75rem);
+}
+.beauty-menus .beauty-menus-header h2 {
+  margin: 0;
+}
+.beauty-menus-copy {
+  flex: 1 1 18rem;
+  overflow-wrap: anywhere;
+}
+.beauty-menus-copy .eyebrow + h2 {
+  margin-top: 0.55rem;
+}
+.beauty-menus-copy p {
+  max-width: 55ch;
+  margin: 0.75rem 0 0;
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.beauty-menus-copy p:first-child {
+  margin-top: 0;
+}
+.beauty-index {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.beauty-index a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  color: var(--color-espresso);
+  font: 500 0.85rem/1.4 var(--font-sans);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.beauty-index a:hover,
+.beauty-index a:focus-visible {
+  border-color: var(--color-garnet);
+  color: var(--color-garnet);
+  background: var(--color-rose-taupe);
+}
+.beauty-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.65fr);
+  align-items: start;
+  gap: clamp(2rem, 6vw, 6.5rem);
+  border-top: 1px solid var(--line);
+  padding-block: clamp(2.25rem, 4vw, 4.25rem);
+  overflow-wrap: anywhere;
+}
+.beauty-panel:last-child {
+  padding-bottom: 0;
+}
+.beauty-intro {
+  min-width: 0;
+}
+.beauty-intro h3 {
+  margin: 0;
+  font: 500 clamp(2.35rem, 4.2vw, 4rem)/1.02 var(--font-serif);
+  letter-spacing: -0.04em;
+}
+.beauty-intro > p,
+.beauty-service-copy p {
+  color: var(--muted);
+  font: 400 0.94rem/1.6 var(--font-sans);
+  white-space: pre-line;
+}
+.beauty-intro > p {
+  margin: 0.85rem 0 0;
+  max-width: 42ch;
+}
+.beauty-cover,
+.beauty-service-photo {
+  position: relative;
+  overflow: hidden;
+  background: var(--color-rose-taupe);
+}
+.beauty-cover {
+  margin-top: 1.25rem;
+  max-width: 23.75rem;
+  aspect-ratio: 3 / 2;
+}
+.beauty-cover img,
+.beauty-service-photo img {
+  object-fit: cover;
+}
+.beauty-services-list,
+.beauty-inclusions ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.beauty-service {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.65rem 1.1rem;
+  padding-block: 1.2rem;
+  border-bottom: 1px solid var(--line);
+}
+.beauty-service[data-photo="true"] {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.beauty-service:first-child {
+  padding-top: 0;
+}
+.beauty-service-photo {
+  width: clamp(3.5rem, 5vw, 5rem);
+  aspect-ratio: 1;
+}
+.beauty-service-copy h4 {
+  margin: 0;
+  font: 500 clamp(1.5rem, 2.3vw, 2rem)/1.15 var(--font-serif);
+  letter-spacing: -0.025em;
+}
+.beauty-service-copy p {
+  margin: 0.3rem 0 0;
+}
+.beauty-price {
+  padding-top: 0.1rem;
+  color: var(--color-garnet);
+  font: 550 0.95rem/1.5 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+.beauty-price > span:not(.sr-only) {
+  white-space: nowrap;
+}
+.beauty-inclusions {
+  padding: 1.15rem clamp(1rem, 2vw, 1.75rem);
+  background: var(--color-rose-taupe);
+}
+.beauty-services-list + .beauty-inclusions {
+  margin-top: 1.35rem;
+}
+.beauty-inclusions h4 {
+  margin: 0 0 0.6rem;
+  font: 500 1.35rem/1.2 var(--font-serif);
+}
+.beauty-inclusions ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.45rem 1rem;
+}
+.beauty-inclusions li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-size: 0.87rem;
+  line-height: 1.55;
+}
+.beauty-inclusions svg {
+  flex: none;
+  margin-top: 0.2rem;
+  color: var(--color-garnet);
+}
+@media (min-width: 801px) and (min-height: 640px) {
+  .beauty-intro {
+    position: sticky;
+    top: 1.5rem;
+  }
+}
+@media (max-width: 800px) {
+  .beauty-panel {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
+  .beauty-menus .beauty-menus-header {
+    align-items: flex-start;
+  }
+}
+@media (max-width: 600px) {
+  .beauty-menus .beauty-menus-header {
+    flex-direction: column;
+  }
+  .beauty-menus-copy {
+    flex: none;
+  }
+  .beauty-service {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.4rem 0.75rem;
+  }
+  .beauty-service[data-photo="true"] {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .beauty-service-photo {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+  .beauty-service[data-photo="true"] .beauty-price {
+    grid-column: 2;
+  }
+  .beauty-price {
+    padding: 0;
+  }
+}
+@media (max-width: 700px) {
+  .beauty-index { width: 100%; }
+  .beauty-index a {
+    flex: 1 1 0;
+    justify-content: center;
+    gap: .3rem;
+    padding-inline: .35rem;
+    background: var(--color-rose-taupe);
+    border-radius: 6px;
+  }
+  .beauty-cover, .beauty-service-photo { border-radius: 10px; overflow: hidden; }
+  .beauty-service .beauty-price { color: var(--color-garnet); font-weight: 600; }
+  .beauty-panel { padding-block: 1.8rem; }
+}

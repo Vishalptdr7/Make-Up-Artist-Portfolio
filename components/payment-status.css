@@ -1,0 +1,18 @@
+.payment-status {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+  max-width: 100%;
+}
+.payment-status h3 {
+  margin: 0 0 0.5rem;
+  color: var(--color-espresso);
+  font: 500 clamp(1.65rem, 3vw, 2.35rem)/1.08 var(--font-serif);
+  letter-spacing: -0.035em;
+}
+.payment-status dl {
+  max-width: 100%;
+}
+.payment-status dd {
+  overflow-wrap: anywhere;
+}

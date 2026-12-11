@@ -1,0 +1,90 @@
+# Local development. Atlas supplies the production replica set.
+name: makeup-atelier
+
+x-local-env: &local-env
+  STUDIO_MODE: development
+  MONGODB_URI: mongodb://mongo:27017/?replicaSet=rs0
+  MONGODB_DB: atelier_local
+  APP_URL: http://localhost:3000
+  BETTER_AUTH_URL: http://localhost:3000
+
+services:
+  mongo:
+    image: mongo:8.0
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    networks: [database]
+    volumes:
+      - local-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--norc", "--quiet", "mongodb://127.0.0.1:27017/admin?directConnection=true", "--eval", "quit(db.runCommand({ping:1}).ok === 1 ? 0 : 1)"]
+      start_period: 10s
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  replica-init:
+    image: mongo:8.0
+    networks: [database]
+    depends_on:
+      mongo:
+        condition: service_healthy
+    entrypoint: ["mongosh", "--norc", "--quiet", "mongodb://mongo:27017/admin?directConnection=true", "--eval"]
+    command:
+      - |
+        try {
+          db.adminCommand({replSetInitiate: {_id: "rs0", members: [{_id: 0, host: "mongo:27017"}]}});
+        } catch (error) {
+          if (error.code !== 23) throw error;
+        }
+        for (let i = 0; i < 90; i++) {
+          const state = db.adminCommand({hello: 1});
+          if (state.setName === "rs0" && state.isWritablePrimary) quit(0);
+          sleep(1000);
+        }
+        print("The local replica set did not elect a primary.");
+        quit(1);
+    restart: "no"
+
+  tools:
+    profiles: ["tools"]
+    build:
+      context: .
+      target: tools
+    depends_on:
+      replica-init:
+        condition: service_completed_successfully
+    networks: [database]
+    env_file: .env.local
+    environment: *local-env
+
+  app:
+    build:
+      context: .
+      target: runtime
+      args:
+        NEXT_PUBLIC_ARTIST_NAME: ${NEXT_PUBLIC_ARTIST_NAME:-}
+        NEXT_PUBLIC_CITY: ${NEXT_PUBLIC_CITY:-}
+        NEXT_PUBLIC_COUNTRY: ${NEXT_PUBLIC_COUNTRY:-}
+        NEXT_PUBLIC_WHATSAPP_NUMBER: ${NEXT_PUBLIC_WHATSAPP_NUMBER:-}
+        NEXT_PUBLIC_INSTAGRAM_USERNAME: ${NEXT_PUBLIC_INSTAGRAM_USERNAME:-}
+        NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME: ${NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME:-}
+        NEXT_PUBLIC_STUDIO_MAP_URL: ${NEXT_PUBLIC_STUDIO_MAP_URL:-}
+    depends_on:
+      replica-init:
+        condition: service_completed_successfully
+    networks: [default, database]
+    ports:
+      - "127.0.0.1:3000:3000"
+    env_file: .env.local
+    environment:
+      <<: *local-env
+      ADMIN_INITIAL_PASSWORD: ""
+    init: true
+
+networks:
+  database:
+    internal: true
+  default: {}
+
+volumes:
+  local-data:

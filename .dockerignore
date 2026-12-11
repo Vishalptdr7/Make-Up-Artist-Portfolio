@@ -1,0 +1,31 @@
+# Only application sources and their build inputs belong in the image context.
+**
+!package.json
+!package-lock.json
+!tsconfig.json
+!next-env.d.ts
+!next.config.ts
+!postcss.config.mjs
+!proxy.ts
+!instrumentation*.ts
+!components.json
+!app/
+!app/**
+!components/
+!components/**
+!lib/
+!lib/**
+!scripts/
+!scripts/seed.ts
+!scripts/create-admin.ts
+!scripts/owner-setup.ts
+!scripts/check-production.ts
+!public/
+!public/**
+# Keep local secrets out even if stored in one of the included directories.
+**/.env*
+**/.npmrc
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
