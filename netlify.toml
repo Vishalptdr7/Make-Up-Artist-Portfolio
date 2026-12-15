@@ -6,6 +6,11 @@
 [build.environment]
   NODE_VERSION = "24"
 
+[context.production.environment]
+  # These four non-credential settings also appear in source and documentation.
+  # Keep scanning enabled for all credentials, including MONGODB_URI and SMTP_PASSWORD.
+  SECRETS_SCAN_OMIT_KEYS = "SMTP_HOST,MONGODB_DB,EMAIL_PROVIDER,STUDIO_TIMEZONE"
+
 [context.deploy-preview.environment]
   STUDIO_MODE = "preview"
 

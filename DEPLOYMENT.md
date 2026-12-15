@@ -92,6 +92,7 @@ The three [scheduled functions](https://docs.netlify.com/build/functions/schedul
 
 | Symptom | Action |
 | --- | --- |
+| Secret scan flags `SMTP_HOST`, `MONGODB_DB`, `EMAIL_PROVIDER` or `STUDIO_TIMEZONE` | These are ordinary settings. Keep the database name separate from the Atlas connection string. The production block in `netlify.toml` excludes only these four names from exact-value matching. Deploy the commit containing that file. If retrying an older commit, set `SECRETS_SCAN_OMIT_KEYS` to `SMTP_HOST,MONGODB_DB,EMAIL_PROVIDER,STUDIO_TIMEZONE` in the project's production build environment. Keep the scan enabled. Investigate any other match before publishing. |
 | Base directory does not exist | Clear old Base and Package overrides. Check `main` has the package and TOML at the root. Retry with a clean build cache. |
 | Missing configuration | Check field names from the runtime log, production context and Functions scope. Preserve Google PEM newlines. Check both primary URLs. |
 | HTTP 503 or MongoDB selection timeout | Check SRV DNS, TLS, Atlas network rules, cluster health, database name and permissions. Verify indexes and pricing. After restoring connectivity retry `/api/health/ready`. A failed connection can recover on a later request. |
