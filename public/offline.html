@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Connection lost | Ritu's Glam</title>
+  <script>
+    let theme;
+    try { theme = localStorage.getItem("atelier-theme"); } catch {}
+    document.documentElement.dataset.theme = theme === "dark" || theme === "light"
+      ? theme : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  </script>
+  <style>
+    :root {
+      color-scheme: light;
+      --base: #faf9f7; --ink: #1a1817; --muted: #6b6560;
+      --accent: #783d49; --gold: #ab8050; --wash: #f3e9e5;
+    }
+    [data-theme=dark] {
+      color-scheme: dark;
+      --base: #131111; --ink: #f5f2ee; --muted: #c4bbb4;
+      --accent: #efb8c4; --gold: #dfb981; --wash: #291e20;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: clamp(1.5rem, 6vh, 4rem) 1.25rem;
+      min-height: 100vh; min-height: 100svh;
+      display: grid; align-content: center; justify-items: center;
+      background: var(--base); color: var(--ink); text-align: center;
+      font: 1rem/1.65 system-ui, sans-serif;
+    }
+    .brand {
+      width: clamp(8rem, 18vw, 10rem); aspect-ratio: 282 / 104;
+      background: url("/brand/horizontal-light.svg") center / contain no-repeat;
+    }
+    [data-theme=dark] .brand { background-image: url("/brand/horizontal-dark.svg"); }
+    .emblem { display: block; height: clamp(6rem, 20vh, 11rem); margin: clamp(1.5rem, 6vh, 4rem) auto 1.25rem; }
+    h1 { margin: 0; font: 400 clamp(2.45rem, 8vw, 5.25rem)/1.08 Georgia, serif; letter-spacing: -.055em; }
+    em { color: var(--accent); }
+    p { max-width: 25rem; margin: 1.2rem auto 1.8rem; text-wrap: pretty; color: var(--muted); }
+    button {
+      display: inline-flex; align-items: center; justify-content: center; gap: .7rem;
+      min-height: 3.25rem; width: min(100%, 14rem); border-radius: .55rem; border: 0;
+      background: var(--accent); color: var(--base); cursor: pointer;
+      font: 600 .95rem system-ui, sans-serif;
+    }
+    button:hover { background: var(--ink); }
+    button:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+    button:disabled { cursor: wait; }
+    [role=status] { color: var(--accent); font-size: .9rem; min-height: 1.65em; margin: 1rem auto 0; }
+    @media (prefers-reduced-motion: no-preference) {
+      button { transition: background-color .2s ease; }
+      button:disabled svg { animation: turn 1s linear infinite; }
+      @keyframes turn { to { transform: rotate(360deg); } }
+    }
+  </style>
+</head>
+<body>
+  <div class="brand" role="img" aria-label="Ritu's Glam"></div>
+  <main>
+    <svg class="emblem" viewBox="0 0 196 172" fill="none" stroke="var(--gold)" aria-hidden="true">
+      <circle cx="98" cy="86" r="68" fill="var(--wash)" stroke="none"/>
+      <ellipse cx="98" cy="86" rx="72" ry="80" transform="rotate(32 98 86)"/>
+      <path d="M29 115C18 89 42 43 79 24M167 57c11 26-13 72-50 91" opacity=".6"/>
+      <path fill="var(--gold)" stroke="none" d="M37 24Q38 40 51 41Q38 42 37 58Q36 42 23 41Q36 40 37 24M158 119Q159 132 170 133Q159 134 158 147Q157 134 146 133Q157 132 158 119"/>
+      <g stroke="var(--accent)" stroke-width="3.5" stroke-linecap="round">
+        <path d="M66 58l64 64M62 78q5-5 13-9M87 64q25-5 47 14M74 91q6-6 15-8M105 83q10 2 17 8M86 103q11-10 24 0"/>
+        <circle cx="98" cy="114" r="1.5" fill="var(--accent)"/>
+      </g>
+    </svg>
+    <h1>You’re <em>offline.</em></h1>
+    <p>Check your Wi-Fi or mobile data. We’ll reopen this page when you’re connected again.</p>
+    <button type="button">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M20 10a8 8 0 1 0 0 5M20 4v6h-6"/>
+      </svg>
+      Try again
+    </button>
+    <p role="status"></p>
+  </main>
+  <script>
+    const button = document.querySelector("button");
+    const feedback = document.querySelector("[role=status]");
+    async function retry() {
+      if (button.disabled) return;
+      button.disabled = true;
+      feedback.textContent = "Checking your connection…";
+      try {
+        const result = await fetch("/brand/site.webmanifest", {
+          method: "HEAD", cache: "no-store", redirect: "error",
+          signal: AbortSignal.timeout(6000)
+        });
+        if (result.ok) {
+          if (location.pathname === "/offline.html") location.replace("/");
+          else location.reload();
+          return;
+        }
+      } catch {}
+      feedback.textContent = "Still unable to connect. Please try again.";
+      button.disabled = false;
+    }
+    button.addEventListener("click", retry);
+    window.addEventListener("online", retry);
+  </script>
+</body>
+</html>

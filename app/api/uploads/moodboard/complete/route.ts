@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { limitPublic } from "@/lib/booking/http";
-import { finishUpload, scopeId, uploadScope } from "@/lib/integrations/r2";
+import { finishUpload, requirePrivateStorage, scopeId, uploadScope } from "@/lib/integrations/r2";
 import {
   sameOrigin,
   RequestError,
@@ -11,6 +11,7 @@ import {
 export async function POST(request: Request) {
   try {
     sameOrigin(request);
+    requirePrivateStorage();
     const scope = uploadScope(request);
     if (!scope)
       throw new RequestError(400, "Start an upload from the inquiry form.");

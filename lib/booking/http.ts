@@ -1,3 +1,4 @@
+import { clientIpHeader, studioOrigins } from "../runtime/hosting";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { isIP } from "node:net";
 import { ZodError } from "zod";
@@ -20,7 +21,7 @@ export const isDuplicate = (error: unknown) =>
   "code" in error &&
   error.code === 11000;
 export function requiredEnv(key: string) {
-  const value = process.env[key];
+  const value = key === "APP_URL" ? studioOrigins().app : process.env[key];
   if (!value)
     throw new ApiError(503, "This studio service has not been configured yet.");
   return value;
@@ -98,7 +99,7 @@ export async function limitPublic(
   maximum: number,
 ) {
   await connectDB();
-  const header = process.env.TRUSTED_IP_HEADER;
+  const header = clientIpHeader();
   const candidate = header ? request.headers.get(header)?.trim() : "";
   const ip = candidate && isIP(candidate) ? candidate : "shared";
   const window = Math.floor(Date.now() / 600000);

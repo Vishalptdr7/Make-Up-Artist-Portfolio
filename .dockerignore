@@ -6,7 +6,6 @@
 !next-env.d.ts
 !next.config.ts
 !postcss.config.mjs
-!proxy.ts
 !instrumentation*.ts
 !components.json
 !app/

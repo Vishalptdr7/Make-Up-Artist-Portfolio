@@ -10,6 +10,10 @@ test("inquiry-only sites retire the old deposit invitation and preserve custom c
   site.sections.booking.intro = original;
   assert.doesNotMatch(resolveWebsite(site).sections.booking.intro, /deposit/i);
   site.sections.payments.visible = true;
+  const publicView = resolveWebsite(site, false);
+  assert.equal(publicView.sections.payments.visible, false);
+  assert.doesNotMatch(publicView.sections.booking.intro, /deposit/i);
+  assert.equal(site.sections.payments.visible, true);
   assert.equal(resolveWebsite(site).sections.booking.intro, original);
   site.sections.payments.visible = false;
   site.sections.booking.intro = "Ask about your celebration.";

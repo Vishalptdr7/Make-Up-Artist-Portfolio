@@ -1,5 +1,5 @@
 import { getPortalBooking } from "@/lib/booking/portal";
-import { privateReadUrl } from "@/lib/integrations/r2";
+import { privateReadUrl, requirePrivateStorage } from "@/lib/integrations/r2";
 import { errorResponse, RequestError } from "@/lib/admin/http";
 export const dynamic = "force-dynamic";
 export async function GET(
@@ -7,6 +7,7 @@ export async function GET(
   context: { params: Promise<{ token: string }> },
 ) {
   try {
+    requirePrivateStorage();
     const { token } = await context.params;
     const booking = await getPortalBooking(token);
     if (!booking?.contractR2Key)

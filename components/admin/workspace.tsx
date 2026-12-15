@@ -378,6 +378,7 @@ export function Workspace({
     [portal, setPortal] = useState(""),
     [previews, setPreviews] = useState<Record<number, string>>({});
   const top = useRef<HTMLHeadingElement>(null);
+  const portalField = useRef<HTMLInputElement>(null);
   const [settingsDirty, setSettingsDirty] = useState(false);
   const [identity, setIdentity] = useState(logo);
   const [convertedBooking, setConvertedBooking] = useState("");
@@ -595,6 +596,16 @@ export function Workspace({
   const dirty =
     editor?.existing &&
     JSON.stringify(editor.draft) !== JSON.stringify(editable(section, rec));
+  async function copyPortalLink() {
+    try {
+      await navigator.clipboard.writeText(portal);
+      setNotice("Private link copied.");
+    } catch {
+      portalField.current?.focus();
+      portalField.current?.select();
+      setNotice("Use your device’s Copy command to copy the selected link.");
+    }
+  }
   async function privateLink(mode: "convert" | "rotate", terms?: MenuBookingTerms) {
     if (
       !window.confirm(
@@ -863,22 +874,13 @@ export function Workspace({
             <label>
               Private client portal link
               <input
+                ref={portalField}
                 readOnly
                 value={portal}
                 onFocus={(e) => e.target.select()}
               />
             </label>
-            <button
-              className="studio-outline"
-              onClick={() =>
-                navigator.clipboard
-                  .writeText(portal)
-                  .then(() => setNotice("Private link copied."))
-                  .catch(() =>
-                    setNotice("Select the link and copy it manually."),
-                  )
-              }
-            >
+            <button type="button" className="studio-outline" onClick={copyPortalLink}>
               Copy link
             </button>
           </div>
@@ -1128,7 +1130,7 @@ export function Workspace({
                       Generate private link
                     </button>
                   )}
-                  {privateStorage ? <label className="studio-file">
+                  {privateStorage && <label className="studio-file">
                     {rec.contractR2Key
                       ? "Replace signed contract"
                       : "Upload signed contract"}
@@ -1142,7 +1144,7 @@ export function Workspace({
                         e.target.value = "";
                       }}
                     />
-                  </label> : <p>Configure Cloudflare R2 to attach signed contracts.</p>}
+                  </label>}
                 </div>
               </section>
             )}

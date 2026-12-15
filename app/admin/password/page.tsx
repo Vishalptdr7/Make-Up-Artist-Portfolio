@@ -1,11 +1,10 @@
 import { ThemePicker } from "@/components/theme-picker";
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { adminSession } from "@/lib/admin/http";
+import { requireOwnerPage } from "@/lib/admin/owner-page";
 import { ChangePassword } from "@/components/admin/change-password";
 
 export default async function PasswordPage() {
-  if (!(await adminSession())) redirect("/admin/login");
+  await requireOwnerPage();
   return (
     <main className="studio studio-entry">
       <ThemePicker />

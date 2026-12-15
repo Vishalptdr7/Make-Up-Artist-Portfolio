@@ -1,12 +1,10 @@
-import { redirect } from "next/navigation";
-import { adminSession } from "@/lib/admin/http";
+import { requireOwnerPage } from "@/lib/admin/owner-page";
 import { getWebsite } from "@/lib/catalog/read";
 import { Workspace } from "@/components/admin/workspace";
 import { privateStorageEnabled } from "@/lib/integrations/r2";
 export const dynamic = "force-dynamic";
 export default async function AdminPage() {
-  const session = await adminSession();
-  if (!session) redirect("/admin/login");
+  const session = await requireOwnerPage();
   const { brand } = await getWebsite();
   return (
     <Workspace

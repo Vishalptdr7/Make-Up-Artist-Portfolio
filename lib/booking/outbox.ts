@@ -11,6 +11,7 @@ import {
   whatsAppConfigured,
 } from "../integrations/whatsapp";
 import { checkRefund, refundPayment } from "../integrations/razorpay";
+import { razorpayEnabled } from "../runtime/config";
 import { requiredEnv } from "./http";
 import { transaction } from "./locks";
 import { hashPortalToken, unsealToken } from "./portal";
@@ -78,7 +79,7 @@ async function deliver(job: InstanceType<typeof Outbox>) {
             ". Your remaining balance is " +
             balance +
             ".",
-        "Open your private client portal for your schedule, contract and payments.",
+        "Open your private client portal for your appointment details and schedule.",
         portal,
         "Please keep this link private.",
       ].join("\n\n"),
@@ -141,16 +142,19 @@ async function deliver(job: InstanceType<typeof Outbox>) {
     );
   });
 }
-export async function drainOutbox(limit = 16, jobKey?: string) {
+export async function drainOutbox(limit = 16, jobKey?: string, claimUntil = Infinity) {
   await connectDB();
   let delivered = 0,
     deferred = 0;
-  for (let n = 0; n < limit; n++) {
+  // Never interrupt an active delivery. Leave unclaimed work for the next tick.
+  for (let n = 0; n < limit && Date.now() < claimUntil; n++) {
     const lease = randomUUID();
     const job = await Outbox.findOneAndUpdate(
       {
         completedAt: { $exists: false },
         availableAt: { $lte: new Date() },
+        // Leave refunds queued without consuming attempts while the gateway is off.
+        ...(!razorpayEnabled() && { kind: { $ne: "refund" } }),
         ...(jobKey ? { key: jobKey } : {}),
       },
       {

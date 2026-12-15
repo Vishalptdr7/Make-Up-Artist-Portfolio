@@ -27,7 +27,7 @@ Publishing an item and showing its parent section are separate settings. Hiding 
 
 ## Access and account recovery
 
-The admin APIs check the signed-in session against the configured owner. Public registration is disabled. The owner can use **Change password** with the current password or **Forgot password?** on the login screen. Recovery uses a single-use link valid for one hour, sent through Resend to the configured owner. Changing the password signs out other sessions. Resetting it revokes existing sessions. Keep the mailbox secure. If email is unavailable, the server operator can issue a setup link using the documented owner setup command.
+The admin APIs check the signed-in session against the configured owner. Public registration is disabled. The owner can use **Change password** with the current password or **Forgot password?** on the login screen. Recovery uses a single-use link valid for one hour, sent through Gmail or Resend to the configured owner. Changing the password signs out other sessions. Resetting it revokes existing sessions. Keep the mailbox secure. If email is unavailable, the server operator can issue a setup link using the documented owner setup command.
 
 ## Storage and deletion
 

@@ -41,7 +41,7 @@ export const transformation = z.strictObject({
   visible: z.boolean(),
 });
 export type Transformation = z.infer<typeof transformation>;
-export const homepageBlocks = ["portfolio", "comparison", "beautyMenus", "credentials", "booking", "transformations", "guide"] as const;
+export const homepageBlocks = ["portfolio", "comparison", "beautyMenus", "transformations", "credentials", "booking", "guide"] as const;
 export const websiteSchema = z.strictObject({
   sectionOrder: z.array(z.enum(homepageBlocks)).length(homepageBlocks.length)
     .refine(items => new Set(items).size === homepageBlocks.length, "Each homepage group must appear once."),
@@ -140,11 +140,13 @@ function fillDefaults(defaults: unknown, saved: unknown): unknown {
   return Object.fromEntries(Object.entries(defaults).map(([key, fallback]) =>
     [key, fillDefaults(fallback, Object.hasOwn(record, key) ? record[key] : undefined)]));
 }
-export function resolveWebsite(raw: unknown): WebsiteSettings {
+export function resolveWebsite(raw: unknown, paymentsAvailable = true): WebsiteSettings {
   const defaults = getDefaultWebsite();
   const result = websiteSchema.safeParse(fillDefaults(defaults, raw));
   if (!result.success) return defaults;
   const { booking, payments } = result.data.sections;
+  // Only the public view is constrained. Keep the owner's saved preference intact.
+  if (!paymentsAvailable) payments.visible = false;
   // Existing sites may still have the original deposit-specific introduction saved.
   if (!payments.visible && booking.intro === "Check the calendar, build your quote, and choose an inquiry or a deposit to secure your date.") {
     booking.intro = defaults.sections.booking.intro;

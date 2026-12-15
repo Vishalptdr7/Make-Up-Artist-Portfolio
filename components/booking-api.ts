@@ -35,6 +35,7 @@ export async function requestJson<T>(
     if (signal?.aborted) throw error;
     throw new Error(
       "Could not reach the studio. Check your connection and try again.",
+      { cause: error },
     );
   }
   const data = await response.json().catch(() => ({}));

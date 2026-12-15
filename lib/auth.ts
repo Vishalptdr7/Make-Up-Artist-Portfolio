@@ -1,3 +1,7 @@
+import { clientIpHeader, studioOrigins } from "./runtime/hosting";
+import { emailClient } from "./integrations/notifications";
+import { createHash } from "node:crypto";
+import { poolOptions } from "./db/pool";
 import { betterAuth } from "better-auth";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import { MongoClient } from "mongodb";
@@ -11,30 +15,22 @@ export function isAdminEmail(email: string) {
 
 async function sendOwnerReset(email: string, token: string, baseURL: string) {
   if (!isAdminEmail(email)) return;
-  const { RESEND_API_KEY, RESEND_FROM } = process.env;
-  if (!RESEND_API_KEY || !RESEND_FROM) throw new Error("Reset email is unavailable.");
   const link = new URL("/admin/setup", baseURL);
   if (link.protocol !== "https:" && !(link.protocol === "http:" &&
       ["localhost", "127.0.0.1", "[::1]"].includes(link.hostname))) {
     throw new Error("The owner reset link needs a secure studio address.");
   }
   link.hash = new URLSearchParams({ token }).toString();
-  const response = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: "Bearer " + RESEND_API_KEY, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      from: RESEND_FROM,
-      to: [email],
-      subject: "Reset your studio owner password",
-      text: [
-        "Use this private link within one hour to choose a new studio password.",
-        link.href,
-        "The link works once. If you did not request it, ignore this email.",
-      ].join("\n\n"),
-    }),
-    signal: AbortSignal.timeout(10000),
-  });
-  if (!response.ok) throw new Error("Reset email could not be sent.");
+  await emailClient(
+    email,
+    "Reset your studio owner password",
+    [
+      "Use this private link within one hour to choose a new studio password.",
+      link.href,
+      "The link works once. If you did not request it, ignore this email.",
+    ].join("\n\n"),
+    "owner-reset-" + createHash("sha256").update(token).digest("hex"),
+  );
 }
 const state = globalThis as typeof globalThis & { studioAuthDb?: MongoClient };
 export function makeAuth(
@@ -43,15 +39,13 @@ export function makeAuth(
 ) {
   const uri = process.env.MONGODB_URI;
   const secret = process.env.BETTER_AUTH_SECRET;
-  const baseURL = process.env.BETTER_AUTH_URL;
+  const baseURL = studioOrigins().auth;
+  const header = clientIpHeader();
   if (!uri || !baseURL || !secret || secret.length < 32)
     throw new Error(
       "Configure MongoDB, BETTER_AUTH_URL and a 32-character or longer BETTER_AUTH_SECRET.",
     );
-  const client = (state.studioAuthDb ??= new MongoClient(uri, {
-    maxPoolSize: 10,
-    serverSelectionTimeoutMS: 8000,
-  }));
+  const client = (state.studioAuthDb ??= new MongoClient(uri, { ...poolOptions, maxPoolSize: 4 }));
   return betterAuth({
     appName: "Beauty Atelier",
     secret,
@@ -94,9 +88,7 @@ export function makeAuth(
     trustedOrigins: [new URL(baseURL).origin],
     advanced: {
       ipAddress: {
-        ipAddressHeaders: process.env.TRUSTED_IP_HEADER
-          ? [process.env.TRUSTED_IP_HEADER]
-          : [],
+        ipAddressHeaders: header ? [header] : [],
       },
       defaultCookieAttributes: {
         httpOnly: true,
@@ -124,4 +116,5 @@ export function getAuth() {
 export async function closeAuthClient() {
   await state.studioAuthDb?.close();
   delete state.studioAuthDb;
+  auth = undefined;
 }

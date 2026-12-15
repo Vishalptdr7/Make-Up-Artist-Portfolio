@@ -34,6 +34,7 @@ const env = {
   BETTER_AUTH_SECRET: randomUUID(),
   PORTAL_DELIVERY_SECRET: randomUUID(),
   CRON_SECRET: randomUUID(),
+  RAZORPAY_ENABLED: "true",
   RAZORPAY_KEY_ID: "rzp_test_fixture",
   RAZORPAY_KEY_SECRET: keySecret,
   RAZORPAY_WEBHOOK_SECRET: hookSecret,

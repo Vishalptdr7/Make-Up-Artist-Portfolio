@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
 import mongoose from "mongoose";
+import nodemailer from "nodemailer";
 import { POST } from "../app/api/auth/[...all]/route";
 import { closeAuthClient, makeAuth } from "../lib/auth";
 import { connectDB } from "../lib/db/connect";
@@ -15,7 +16,7 @@ test("owner changes a password and recovers access through a private email", {
     MONGODB_URI: process.env.TEST_MONGODB_URI,
     MONGODB_DB: "owner_password_qa_" + randomUUID().replaceAll("-", ""),
     ADMIN_EMAIL: email, BETTER_AUTH_URL: origin, BETTER_AUTH_SECRET: randomUUID(),
-    RESEND_API_KEY: "offline", RESEND_FROM: "studio@example.test",
+    EMAIL_PROVIDER: "resend", RESEND_API_KEY: "offline", RESEND_FROM: "studio@example.test",
   });
   const sent: { to: string[]; text: string }[] = [];
   t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
@@ -54,6 +55,28 @@ test("owner changes a password and recovers access through a private email", {
     assert.ok(token);
     assert.equal((await call("reset-password", { token, newPassword: recovered })).status, 200);
     assert.equal((await call("sign-in/email", { email, password: recovered })).status, 200);
+    Object.assign(process.env, {
+      EMAIL_PROVIDER: "gmail", GMAIL_USER: "studio.test@gmail.com", GMAIL_APP_PASSWORD: "abcdefghijklmnop",
+    });
+    const gmail: { to: string[]; text: string }[] = [];
+    t.mock.method(nodemailer, "createTransport", () => ({
+      async sendMail(message: typeof gmail[number]) {
+        gmail.push(message);
+        return { accepted: message.to };
+      },
+      close() {},
+    }));
+    assert.equal((await call("request-password-reset", { email })).status, 200);
+    assert.equal(gmail.length, 1);
+    assert.equal(sent.length, 1);
+    assert.deepEqual(gmail[0].to, [email]);
+    const gmailLink = new URL(gmail[0].text.split("\n\n")[1]);
+    assert.equal(gmailLink.origin + gmailLink.pathname, origin + "/admin/setup");
+    const gmailToken = new URLSearchParams(gmailLink.hash.slice(1)).get("token");
+    assert.ok(gmailToken && gmailToken !== token);
+    const newPassword = randomUUID();
+    assert.equal((await call("reset-password", { token: gmailToken, newPassword })).status, 200);
+    assert.equal((await call("sign-in/email", { email, password: newPassword })).status, 200);
   } finally {
     await conn.connection.db!.dropDatabase();
     await mongoose.disconnect();

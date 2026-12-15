@@ -72,6 +72,7 @@ test(
       STUDIO_TIMEZONE: "Asia/Kolkata",
       MONGODB_URI: process.env.TEST_MONGODB_URI,
       MONGODB_DB: dbName,
+      RAZORPAY_ENABLED: "true",
       RAZORPAY_KEY_ID: "rzp_test_fixture",
       RAZORPAY_KEY_SECRET: "fixture",
       RAZORPAY_WEBHOOK_SECRET: "fixture",

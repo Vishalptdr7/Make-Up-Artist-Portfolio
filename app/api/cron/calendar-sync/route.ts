@@ -1,7 +1,7 @@
 import { errorResponse, verifyCron } from "@/lib/booking/http";
 import { syncGoogleCalendar } from "@/lib/integrations/calendar";
 
-export const maxDuration = 300;
+export const maxDuration = 60;
 export async function GET(request: Request) {
   try {
     verifyCron(request);

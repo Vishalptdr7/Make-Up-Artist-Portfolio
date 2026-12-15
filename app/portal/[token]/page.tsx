@@ -5,6 +5,7 @@ import { privateStorageEnabled } from "@/lib/integrations/r2";
 import type { Metadata } from "next";
 import { getPortalBooking } from "@/lib/booking/portal";
 import { getPaymentMode } from "@/lib/booking/payment-config";
+import { razorpayEnabled } from "@/lib/runtime/config";
 import { Payment, ServicePackage } from "@/lib/db/models";
 import { brand } from "@/lib/brand";
 import { getWebsite } from "@/lib/catalog/read";
@@ -144,7 +145,7 @@ export default async function Portal({
             </dd>
           </dl>
           {booking.pricing.balanceDueMinor > 0 && booking.pricing.balanceDueMinor < 100 && <p>This balance is below ₹1. Contact the studio to arrange settlement.</p>}
-          {booking.pricing.balanceDueMinor >= 100 &&
+          {razorpayEnabled() && booking.pricing.balanceDueMinor >= 100 &&
             ["confirmed", "completed"].includes(booking.status) && (
               <BalanceButton
                 token={token}

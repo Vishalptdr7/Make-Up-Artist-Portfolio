@@ -8,11 +8,14 @@
   "scripts": {
     "dev": "next dev --turbopack",
     "build": "next build --turbopack",
+    "build:netlify": "next build --webpack",
+    "lint": "eslint app components lib scripts tests netlify *.ts *.mjs",
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "tsx --test tests/*.test.ts",
+    "test": "tsx --test --test-concurrency=2 tests/*.test.ts",
     "test:payments:http": "node scripts/test-payment-http.mjs",
     "check:production": "tsx scripts/check-production.ts",
+    "check:bookings": "tsx scripts/check-bookings.ts",
     "seed": "tsx --env-file-if-exists=.env.local scripts/seed.ts",
     "owner:setup": "tsx --env-file-if-exists=.env.local scripts/owner-setup.ts",
     "admin:create": "tsx --env-file-if-exists=.env.local scripts/create-admin.ts"
@@ -34,6 +37,7 @@
     "mongoose": "^9.0.0",
     "motion": "^12.0.0",
     "next": "^16.0.0",
+    "nodemailer": "^10.6.7",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "sharp": "^0.35.6",
@@ -41,10 +45,13 @@
     "zod": "^4.0.0"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
     "@tailwindcss/postcss": "^4.1.0",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "@typescript-eslint/parser": "8.75.0",
+    "eslint": "10.17.0",
     "tailwindcss": "^4.1.0",
     "tsx": "^4.20.0",
     "typescript": "^5.9.0"

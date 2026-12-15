@@ -1,3 +1,6 @@
+import { connectDB } from "../db/connect";
+import { studioOrigins } from "../runtime/hosting";
+import { getSessionCookie } from "better-auth/cookies";
 import { ZodError } from "zod";
 import { headers } from "next/headers";
 import { getAuth, isAdminEmail } from "@/lib/auth";
@@ -14,7 +17,8 @@ export class RequestError extends Error {
 export async function adminSession(requestHeaders?: Headers) {
   const h = requestHeaders ?? (await headers());
   // A fresh installation must still be able to render the sign-in screen.
-  if (!(h.get("cookie") || "").includes("session_token")) return null;
+  if (!getSessionCookie(h)) return null;
+  await connectDB();
   const session = await getAuth().api.getSession({ headers: h });
   return session && isAdminEmail(session.user.email) ? session : null;
 }
@@ -24,8 +28,11 @@ export async function requireAdmin(request: Request) {
 }
 export function sameOrigin(request: Request) {
   const origin = request.headers.get("origin");
-  const expected = new URL(process.env.BETTER_AUTH_URL || request.url).origin;
-  if (origin && origin !== expected)
+  const expected = new URL(studioOrigins().auth || request.url).origin;
+  if (request.headers.get("sec-fetch-site") === "cross-site" ||
+      (origin && origin !== expected) ||
+      (!origin && expected.startsWith("https:") && request.method === "POST" &&
+        request.headers.has("cookie")))
     throw new RequestError(403, "This request came from a different origin.");
 }
 export function errorResponse(error: unknown) {

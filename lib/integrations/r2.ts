@@ -1,3 +1,5 @@
+import { studioOrigins } from "../runtime/hosting";
+import { privateStorageEnabled } from "../runtime/config";
 import {
   createHmac,
   createHash,
@@ -45,9 +47,10 @@ const ticketSchema = uploadSchema.extend({
   exp: z.number().int(),
 });
 type Ticket = z.infer<typeof ticketSchema>;
-export function privateStorageEnabled(env: Record<string, string | undefined> = process.env) {
-  return ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET"]
-    .every((key) => Boolean(env[key]?.trim()));
+export { privateStorageEnabled };
+export function requirePrivateStorage() {
+  if (!privateStorageEnabled())
+    throw new RequestError(404, "Private file storage is disabled.");
 }
 
 const bucket = () => {
@@ -57,6 +60,7 @@ const bucket = () => {
 };
 let cached: S3Client | undefined;
 function r2() {
+  requirePrivateStorage();
   const {
     R2_ACCOUNT_ID: account,
     R2_ACCESS_KEY_ID: key,
@@ -83,7 +87,7 @@ export function uploadScope(request: Request) {
   return value && /^[a-f0-9]{64}$/.test(value) ? value : null;
 }
 export function scopeCookie(scope: string, request: Request) {
-  const secure = (process.env.BETTER_AUTH_URL || request.url).startsWith(
+  const secure = (studioOrigins().auth || request.url).startsWith(
     "https://",
   )
     ? "; Secure"
@@ -207,6 +211,7 @@ export async function finishUpload(
   owner: string,
   kind: Ticket["kind"],
 ) {
+  requirePrivateStorage();
   const t = readTicket(ticketString, owner, kind);
   const Bucket = bucket(),
     Key = tempKey(t);
@@ -256,6 +261,8 @@ export function assertMoodboardOwnership(
   refs: { storageKey: string; fileName: string }[],
 ) {
   if (!refs.length) return;
+  if (!privateStorageEnabled())
+    throw new RequestError(400, "Remove attachments before sending this inquiry.");
   const scope = uploadScope(request);
   if (
     !scope ||

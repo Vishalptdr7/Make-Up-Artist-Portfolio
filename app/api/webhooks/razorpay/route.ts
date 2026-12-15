@@ -8,10 +8,11 @@ import {
 } from "@/lib/booking/http";
 import { drainOutbox } from "@/lib/booking/outbox";
 import { applyRazorpayEvent } from "@/lib/booking/webhook";
-import { verifySignature } from "@/lib/integrations/razorpay";
+import { requireRazorpay, verifySignature } from "@/lib/integrations/razorpay";
 
 export async function POST(request: Request) {
   try {
+    requireRazorpay();
     const body = await readBody(request, 262144);
     if (
       !verifySignature(

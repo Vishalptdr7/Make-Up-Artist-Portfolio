@@ -1,4 +1,7 @@
+import { onNetlify, studioOrigins } from "@/lib/runtime/hosting";
 import { brandName } from "@/components/brand/art";
+import { StudioUnavailable } from "@/components/connection-notice";
+import { readPageData } from "@/lib/db/page-read";
 import { Fragment } from "react";
 import { Masthead, Footer } from "@/components/masthead";
 import { CoverStory } from "@/components/cover-story";
@@ -27,13 +30,16 @@ import { privateStorageEnabled } from "@/lib/integrations/r2";
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { brand: identity, seo } = await getWebsite();
+  const website = await readPageData(getWebsite());
+  if (!website) return { robots: { index: false } };
+  const { brand: identity, seo } = website;
   const title = seo.title === "{name} | Bridal & Editorial Makeup Atelier"
     ? brandName + " | Bridal & Editorial Makeup Atelier by " + identity.name
     : studioText(seo.title, identity) || brandName;
   const description = studioText(seo.description, identity) || identity.bio;
-  const origin = canonicalOrigin(process.env.APP_URL, true);
+  const origin = canonicalOrigin(studioOrigins().app, true);
   return {
+    ...(onNetlify() && studioMode() === "preview" && { robots: { index: false, follow: false } }),
     title: { absolute: title },
     description,
     ...(origin && { alternates: { canonical: origin + "/" } }),
@@ -46,9 +52,11 @@ export default async function Home({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const [catalog, website, activeOffer, beautyMenus, query, gallery] = await Promise.all([
+  const data = await readPageData(Promise.all([
     getCatalog(), getWebsite(), getActiveBookingOffer(), getPublicBeautyMenus(), searchParams, galleryPage(1),
-  ]);
+  ]));
+  if (!data) return <StudioUnavailable />;
+  const [catalog, website, activeOffer, beautyMenus, query, gallery] = data;
   const sections = website.sections;
   const beautyOptions = buildBeautyBookingOptions(beautyMenus);
   const pairs = catalog.looks.filter(
@@ -123,6 +131,17 @@ export default async function Home({
   };
   return (
     <>
+      {canonicalOrigin(studioOrigins().app, true) && (
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "BeautySalon",
+          name: brandName,
+          url: canonicalOrigin(studioOrigins().app, true),
+          description: website.brand.bio || studioText(website.seo.description, website.brand),
+          ...(website.brand.city && { areaServed: website.brand.city }),
+          ...(website.brand.instagram && { sameAs: ["https://www.instagram.com/" + website.brand.instagram + "/"] }),
+        }).replace(/</g, "\\u003c") }} />
+      )}
       <PublicTheme palette={website.palette} fonts={website.fonts} />
       <a
         href={showGallery ? "#portfolio" : "#main-content"}

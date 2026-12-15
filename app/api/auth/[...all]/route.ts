@@ -1,3 +1,4 @@
+import { connectDB } from "@/lib/db/connect";
 import { getAuth } from "@/lib/auth";
 import { errorResponse, jsonBody, privateJson, requireAdmin, sameOrigin } from "@/lib/admin/http";
 import { z } from "zod";
@@ -17,6 +18,7 @@ async function handler(request: Request) {
     )
       return privateJson({ error: "Unknown authentication endpoint." }, 404);
     sameOrigin(request);
+    await connectDB();
     if (path === "/api/auth/change-password") {
       await requireAdmin(request);
       const passwords = z.object({

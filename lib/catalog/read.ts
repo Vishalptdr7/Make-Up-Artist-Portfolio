@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { connectDB } from "@/lib/db/connect";
-import { studioMode, validateConfiguration } from "@/lib/runtime/config";
+import { razorpayEnabled, studioMode, validateConfiguration } from "@/lib/runtime/config";
 import {
   PortfolioItem,
   ServicePackage,
@@ -140,6 +140,5 @@ export const getWebsite = cache(async () => {
   if (studioMode() === "preview") return getDefaultWebsite();
   await connectDB();
   const doc = await SiteContent.findOne({ sectionKey: "website" }).select("payload").lean();
-  const website = resolveWebsite(doc?.payload);
-  return website;
+  return resolveWebsite(doc?.payload, razorpayEnabled());
 });

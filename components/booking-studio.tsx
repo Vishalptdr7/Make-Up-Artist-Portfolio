@@ -2,7 +2,8 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import dynamic from "next/dynamic";
-import { CalendarDays, Check, Clock3, MessageCircle, Minus, Plus } from "lucide-react";
+import { CalendarDays, Check, ChevronDown, Clock3, MessageCircle, Minus, Plus } from "lucide-react";
+import { bookingTime, clockParts, displayTime, readyTimeForSlot } from "@/lib/booking/clock";
 import type { Catalog, Package } from "@/lib/catalog/types";
 import { calculateBeautyEstimate, guestRateMinor, type BeautyBookingOption } from "@/lib/catalog/beauty-booking";
 import type { SectionCopy, WebsiteSettings } from "@/lib/catalog/website";
@@ -79,6 +80,42 @@ function InquiryWhatsAppActions({ draftUrl }: { draftUrl: string }) {
 }
 
 const StudioChat = dynamic(() => import("./studio-chat"));
+
+const hours = Array.from({ length: 12 }, (_, index) => index + 1);
+const minutes = Array.from({ length: 60 }, (_, index) => String(index).padStart(2, "0"));
+
+function ReadyByField({ value, slot, onChange }: {
+  value: string;
+  slot: Slot;
+  onChange: (time: string) => void;
+}) {
+  const time = clockParts(value);
+  const canChoosePeriod = slot === "full_day";
+  return (
+    <fieldset className="bs-ready">
+      <legend className="bs-field-label">Ready by</legend>
+      <div className="bs-clock">
+        <select aria-label="Hour" value={time.hour} required
+          onChange={e => onChange(bookingTime({ ...time, hour: Number(e.target.value) }))}>
+          {hours.map(hour => <option key={hour} value={hour}>{hour}</option>)}
+        </select>
+        <span aria-hidden="true">:</span>
+        <select aria-label="Minute" value={time.minute} required
+          onChange={e => onChange(bookingTime({ ...time, minute: e.target.value }))}>
+          {minutes.map(minute => <option key={minute} value={minute}>{minute}</option>)}
+        </select>
+        <div className="bs-period">
+          <select aria-label="AM or PM" value={time.period} disabled={!canChoosePeriod}
+            onChange={e => onChange(bookingTime({ ...time, period: e.target.value === "PM" ? "PM" : "AM" }))}>
+            <option>AM</option>
+            <option>PM</option>
+          </select>
+          {canChoosePeriod && <ChevronDown size={14} aria-hidden="true" />}
+        </div>
+      </div>
+    </fieldset>
+  );
+}
 
 const rupees = new Intl.NumberFormat("en-IN", {
   style: "currency",
@@ -635,31 +672,36 @@ export default function BookingStudio({
     );
   }
 
+  function slotPicker(inChat: boolean) {
+    return (
+      <fieldset className="bs-slot">
+        <legend>Artist availability</legend>
+        <div>
+          {(Object.keys(slotNames) as Slot[]).map(label => (
+            <label key={label}>
+              <input
+                type="radio"
+                name={inChat ? "chat-slot" : "slot"}
+                value={label}
+                checked={label === slot}
+                onChange={() => {
+                  setSlot(label);
+                  setReady(current => readyTimeForSlot(current, label));
+                  setProblem("");
+                }}
+              />
+              <span>{slotNames[label]}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+    );
+  }
+
   function availabilityPicker(inChat = false) {
     return (
       <>
-        <fieldset className="bs-slot">
-          <legend>Artist availability</legend>
-          <div>
-            {(Object.keys(slotNames) as Slot[]).map(
-              (label) => (
-                <label key={label}>
-                  <input
-                    type="radio"
-                    name={inChat ? "chat-slot" : "slot"}
-                    value={label}
-                    checked={label === slot}
-                    onChange={() => {
-                      setSlot(label);
-                      setProblem("");
-                    }}
-                  />
-                  <span>{slotNames[label]}</span>
-                </label>
-              ),
-            )}
-          </div>
-        </fieldset>
+        {slotPicker(inChat)}
         <StudioCalendar
           date={date}
           month={month}
@@ -683,15 +725,7 @@ export default function BookingStudio({
   function estimateFields(inChat = false) {
     return (
       <div className="bs-field-grid">
-        <label className="bs-field">
-          Ready by
-          <input
-            type="time"
-            value={ready}
-            required
-            onChange={(e) => setReady(e.target.value)}
-          />
-        </label>
+        <ReadyByField value={ready} slot={slot} onChange={setReady} />
         <label className="bs-field">
           Venue distance (km)
           <input
@@ -789,7 +823,7 @@ export default function BookingStudio({
                   servicePicker={servicePicker(true)}
                   servicePrice={moneyRange(pkg.basePriceMinor, beauty?.maxPriceMinor)}
                   serviceDescription={pkg.description}
-                  estimateFields={estimateFields(true)}
+                  estimateFields={<>{slotPicker(true)}{estimateFields(true)}</>}
                   estimate={moneyRange(displayedTotal, displayedMax, true)}
                   availabilityPicker={availabilityPicker(true)}
                   selectedDate={date ? displayDate(date) + " · " + slotNames[slot] : ""}
@@ -1184,9 +1218,9 @@ export default function BookingStudio({
                           Early call{" "}
                           <small>
                             {call
-                              ? `Estimated start ${call.time}${call.previousDay ? " the previous night" : ""}. `
+                              ? `Estimated start ${displayTime(call.time)}${call.previousDay ? " the previous night" : ""}. `
                               : ""}
-                            Fee applies before {catalog.rules.earlyBefore} or
+                            Fee applies before {displayTime(catalog.rules.earlyBefore)} or
                             overnight.
                           </small>
                         </dt>

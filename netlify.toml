@@ -1,0 +1,24 @@
+[build]
+  base = "."
+  command = "npm run build:netlify"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "24"
+
+[context.deploy-preview.environment]
+  STUDIO_MODE = "preview"
+
+[context.branch-deploy.environment]
+  STUDIO_MODE = "preview"
+
+# Next.js SSR and routing use Netlify's automatically managed OpenNext adapter.
+# Only the designated production site may forward these UTC schedules.
+[functions."studio-outbox"]
+  schedule = "* * * * *"
+
+[functions."studio-calendar"]
+  schedule = "5 * * * *"
+
+[functions."studio-instagram"]
+  schedule = "15 */6 * * *"

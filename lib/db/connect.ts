@@ -1,25 +1,10 @@
-import mongoose from "mongoose";
+import { studioMode } from "../runtime/config";
+import { checkDatabaseReadiness } from "../runtime/readiness";
+import { openPool } from "./pool";
 
-const globalDb = globalThis as typeof globalThis & {
-  atelierDb?: Promise<typeof mongoose>;
-};
-
+// Readiness is checked before production data access, not when Next starts.
+// A failed probe leaves the runtime able to report 503 and retry on a later request.
 export async function connectDB() {
-  const uri = process.env.MONGODB_URI;
-  if (!uri) throw new Error("MongoDB is not configured.");
-  if (!globalDb.atelierDb) {
-    globalDb.atelierDb = mongoose
-      .connect(uri, {
-        dbName: process.env.MONGODB_DB || undefined,
-        maxPoolSize: 10,
-        serverSelectionTimeoutMS: 7000,
-        bufferCommands: false,
-        autoIndex: true,
-      })
-      .catch((error) => {
-        delete globalDb.atelierDb;
-        throw error;
-      });
-  }
-  return globalDb.atelierDb;
+  if (studioMode() === "production") await checkDatabaseReadiness();
+  return openPool();
 }

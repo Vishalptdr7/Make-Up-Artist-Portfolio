@@ -61,6 +61,24 @@ async function token() {
   };
   return cached.access;
 }
+// Request permissions only. Do not retrieve client events or mutate the calendar.
+export async function calendarAccessRole() {
+  const url = new URL(eventsUrl());
+  url.searchParams.set("maxResults", "1");
+  url.searchParams.set("fields", "accessRole");
+  const res = await fetch(url, {
+    headers: { Authorization: "Bearer " + await token() },
+    signal: AbortSignal.timeout(10000),
+    cache: "no-store",
+    redirect: "error",
+  });
+  if (!res.ok) throw new ApiError(502, "Could not check Calendar access.");
+  const result = z.object({
+    accessRole: z.enum(["none", "freeBusyReader", "reader", "writerWithoutPrivateAccess", "writer", "owner"]),
+  }).parse(await res.json());
+  return result.accessRole;
+}
+
 const nextDay = (day: string) =>
   new Date(Date.parse(day + "T12:00:00Z") + 86400000)
     .toISOString()
@@ -101,6 +119,8 @@ export async function pushBookingToGoogle(
     signal: AbortSignal.timeout(12000),
     cache: "no-store",
   });
+  if (result.status === 403)
+    throw new ApiError(502, "Calendar write denied. Verify service account event permissions and quota.");
   if (!result.ok && result.status !== 409)
     throw new ApiError(502, "Could not write to Google Calendar.");
 }
@@ -296,10 +316,11 @@ export async function syncGoogleCalendar() {
           source: "google_calendar",
         });
     }
+    const existingKeys = new Set(existing.map((b) => b.blockDate + b.slotLabel));
     for (const [key, expected] of wanted) {
       if (Date.now() >= +expiry)
         throw new ApiError(503, "Calendar sync lease expired. Run sync again.");
-      if (existing.some((b) => b.blockDate + b.slotLabel === key)) continue;
+      if (existingKeys.has(key)) continue;
       try {
         await transaction((session) =>
           claimSlot(session, {

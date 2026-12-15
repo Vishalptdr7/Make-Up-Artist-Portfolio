@@ -9,6 +9,7 @@ const config: NextConfig = {
     "better-auth",
     "@better-auth/mongo-adapter",
     "mongodb",
+    "nodemailer",
   ],
 
   ...(process.env.STUDIO_STANDALONE_BUILD === "1"
@@ -48,6 +49,10 @@ const config: NextConfig = {
         source: "/:path*",
         headers: [
           {
+            key: "Content-Security-Policy",
+            value: "base-uri 'self'; object-src 'none'; frame-ancestors 'none'",
+          },
+          {
             key: "X-Content-Type-Options",
             value: "nosniff",
           },
@@ -66,6 +71,13 @@ const config: NextConfig = {
         "/api/portal/:path*",
         "/admin/:path*",
         "/api/admin/:path*",
+        "/api/auth/:path*",
+        "/api/cron/:path*",
+        "/api/uploads/:path*",
+        "/api/bookings/:path*",
+        "/api/payments/:path*",
+        "/api/webhooks/:path*",
+        "/api/inquiries",
       ].map((source) => ({
         source,
         headers: privateHeaders,

@@ -23,12 +23,15 @@ import { sameOrigin } from "../lib/admin/http";
 
 test("private upload controls require the complete R2 configuration", () => {
   const configured = {
+    R2_ENABLED: "true",
     R2_ACCOUNT_ID: "account",
     R2_ACCESS_KEY_ID: "key",
     R2_SECRET_ACCESS_KEY: "secret",
     R2_BUCKET: "private",
   };
   assert.equal(privateStorageEnabled({}), false);
+  assert.equal(privateStorageEnabled({ ...configured, R2_ENABLED: undefined }), false);
+  assert.equal(privateStorageEnabled({ ...configured, R2_ENABLED: "false" }), false);
   assert.equal(privateStorageEnabled(configured), true);
   for (const key of Object.keys(configured)) {
     assert.equal(privateStorageEnabled({ ...configured, [key]: " " }), false);
@@ -37,6 +40,7 @@ test("private upload controls require the complete R2 configuration", () => {
 
 test("verified objects are conditionally copied and scoped to the uploading browser", async (t) => {
   Object.assign(process.env, {
+    R2_ENABLED: "true",
     R2_ACCOUNT_ID: "test",
     R2_ACCESS_KEY_ID: "test",
     R2_SECRET_ACCESS_KEY: "test",
@@ -95,6 +99,7 @@ test("verified objects are conditionally copied and scoped to the uploading brow
 
 test("an upload URL binds its permitted type, exact length, staging key and expiry", async () => {
   Object.assign(process.env, {
+    R2_ENABLED: "true",
     R2_ACCOUNT_ID: "test",
     R2_ACCESS_KEY_ID: "test",
     R2_SECRET_ACCESS_KEY: "test-signature",
@@ -142,6 +147,11 @@ test("an upload URL binds its permitted type, exact length, staging key and expi
 });
 test("only verified private references are accepted and file signatures are checked", () => {
   Object.assign(process.env, {
+    R2_ENABLED: "true",
+    R2_ACCOUNT_ID: "test",
+    R2_ACCESS_KEY_ID: "test",
+    R2_SECRET_ACCESS_KEY: "test-only",
+    R2_BUCKET: "private-test",
     BETTER_AUTH_SECRET: "local-test-only-private-upload-signature-key",
   });
   const scope = randomBytes(32).toString("hex");

@@ -32,6 +32,17 @@ npm-debug.log*
 
 # Deployment & local tools
 .vercel/
+.netlify/
+.eslintcache
+.turbo/
+playwright-report/
+test-results/
+*.local
+*.env
+*.env.*
+!.env.example
+*service-account*.json
+*firebase-adminsdk*.json
 
 # OS files
 .DS_Store

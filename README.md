@@ -2,6 +2,8 @@
 
 A gallery-led bridal makeup portfolio with studio pricing, availability, INR deposit checkout, a private client portal and an administrator workspace. The application runs as one Next.js 16 App Router service with React 19, TypeScript, Turbopack, Tailwind CSS v4 and MongoDB.
 
+For Netlify production, start with [DEPLOYMENT.md](DEPLOYMENT.md). It covers the root directory, managed Next.js build, owner login, database access and release checks.
+
 ## Run the portfolio
 
 Use Node.js 22.14 or newer. From the directory containing `package.json`, install the locked dependencies and start the development server.
@@ -24,25 +26,25 @@ Set `STUDIO_MODE` explicitly on deployments. With no override, `next start` and 
 | Mode | Available behavior |
 | --- | --- |
 | `preview` | Public sample catalog and interactive booking estimates. Leave MongoDB and private provider credentials unset. |
-| `development` | A connected replica set stores content and free inquiries. Leave all Razorpay settings blank for inquiry-only use. To exercise payment flows, supply a complete test-mode Razorpay configuration, application origin and portal delivery secret. |
-| `production` | Uses the live catalog and accepts inquiries. Checkout requires a configured live Razorpay account and a payment-enabled offering. Startup verifies configuration and the database before serving. |
+| `development` | A connected replica set stores content and free inquiries. Leave all Razorpay settings blank for inquiry-only use. To exercise payment flows, set `RAZORPAY_ENABLED=true` and supply a complete test-mode Razorpay configuration, application origin and portal delivery secret. |
+| `production` | Uses the live catalog and accepts inquiries. Checkout requires a configured live Razorpay account and a payment-enabled offering. Startup validates settings. Production database access requires a successful readiness probe. |
 
-Production requires a transaction-capable MongoDB deployment, the administrator email, matching HTTPS origins for `APP_URL` and `BETTER_AUTH_URL`, and three distinct secrets of at least 32 characters for admin sessions, portal delivery and cron. Set `TRUSTED_IP_HEADER` to the single-IP header your ingress overwrites. Configure Resend, Google Calendar, both matching Cloudinary cloud-name settings and keys, and the artist's WhatsApp recipient number.
+Production requires a transaction-capable MongoDB deployment, the administrator email, matching HTTPS origins for `APP_URL` and `BETTER_AUTH_URL`, and three distinct secrets of at least 32 characters for admin sessions, portal delivery and cron. Set `TRUSTED_IP_HEADER` to the single-IP header your ingress overwrites. Configure Gmail or Resend, Google Calendar, both matching Cloudinary cloud-name settings and keys, and the artist's WhatsApp recipient number.
 
 For an existing studio, use the same Atlas database and sole owner email to retain the live catalog and login. Keep local development settings on your computer. Configure the host separately, set `STUDIO_MODE=production`, omit `ADMIN_INITIAL_PASSWORD` and supply the public `NEXT_PUBLIC_*` values before the build. The initial map link comes from `NEXT_PUBLIC_STUDIO_MAP_URL`. In Website settings, publish the studio map link to override it without rebuilding. Clear the field and publish to disable the link.
 
 | Optional feature | Production settings |
 | --- | --- |
-| Online payments | Leave all three Razorpay values empty for inquiry-only operation. If accepting payments, supply all live keys and the webhook signing secret. |
-| Private moodboards and contracts | Leave all R2 values empty to disable private uploads. Configure all four values to use a private bucket. |
+| Online payments | Disabled by default. To activate, set `RAZORPAY_ENABLED=true`, supply all live keys and the webhook signing secret, and enable the Payments section for eligible packages. |
+| Private moodboards and contracts | Disabled by default. Set `R2_ENABLED=true` with all four credentials and bucket settings to enable private storage. |
 | Automatic WhatsApp alerts | With only `WHATSAPP_ARTIST_NUMBER`, the client must send the prepared message. Configure the complete Meta sender group for automatic delivery. |
-| Instagram feed | Supply both account ID and access token to sync. The footer profile link works without these. |
+| Instagram feed | Keep only the public username for the footer link. Sync is off by default. Set `INSTAGRAM_SYNC_ENABLED=true` with both account ID and access token to activate it later. |
 
 Run `npm run check:production -- --config-only` to check settings without contacting the database or providers. Run the check in the target environment or a clean checkout without local overrides. The command loads missing settings from `.env.local` when present.
 
 Run `npm run check:production` with the target environment before switching traffic. This command validates runtime settings, opens the actual MongoDB connection, initializes required indexes, verifies their unique, sparse and TTL options, and rolls back a test write inside a transaction. It prints field names or a failing database check when configuration needs attention. Provider account access and delivery require their staging checks below.
 
-Point the host's readiness check at `GET /api/health/ready`. A ready instance returns HTTP 200 with `{"status":"ready","mode":"production"}` in production. A failed check returns HTTP 503 with `{"status":"unavailable"}`. Responses disable HTTP caching. Concurrent checks share one database probe per process and reuse its result for up to 15 seconds, or two seconds after a failure. Preview readiness covers the sample site only.
+Point the host's readiness check at `GET /api/health/ready`. A ready instance returns HTTP 200 with `{"status":"ready","mode":"production"}` in production. A failed check returns HTTP 503 with `{"status":"unavailable"}`. Responses disable HTTP caching. Concurrent checks share one database probe per process and reuse its result for up to 60 seconds on the same connection, or two seconds after a failed probe. Preview readiness covers the sample site only.
 
 ### Studio setup
 
@@ -56,7 +58,7 @@ Point the host's readiness check at `GET /api/health/ready`. A ready instance re
 
 ### Edit the portfolio as the owner
 
-Use **Change password** in the dashboard to enter your current password and choose a new one. Other devices are signed out. If you forget the password, choose **Forgot password?** on the sign-in screen. Resend sends a single-use link to the configured owner's mailbox. It expires after one hour. Completing a reset signs out all devices. Set `RESEND_API_KEY`, a verified `RESEND_FROM` and the correct public HTTPS `BETTER_AUTH_URL`. If email delivery is unavailable, use the private server setup command above. Changing the public contact email in the dashboard leaves the owner login unchanged.
+Use **Change password** in the dashboard to enter your current password and choose a new one. Other devices are signed out. If you forget the password, choose **Forgot password?** on the sign-in screen. The configured provider sends a single-use link to the configured owner's mailbox. It expires after one hour. Completing a reset signs out all devices. Set the [mail provider](DEPLOYMENT.md#gmail-setup-without-a-custom-domain) and the correct public HTTPS `BETTER_AUTH_URL`. If email delivery is unavailable, use the private server setup command above. Changing the public contact email in the dashboard leaves the owner login unchanged.
 
 Sign in at `/admin` with the configured owner email. **Website settings** controls the artist name, wordmark and logo, location, bio, public contact details, homepage headline and buttons, featured photographs, navigation, section text and visibility, comparison look, footer, colours, fonts and search preview. Add a photograph in **Portfolio** and publish it to make it available for the homepage. Select **Publish website** to apply settings. A second browser tab with older settings will be asked to reload before it can replace a newer revision.
 
@@ -106,11 +108,11 @@ The browser receives a five-minute signed PUT for an exact size and MIME type. C
 
 **Payments.** Configure matching Razorpay key ID and secret, enable automatic capture, and enable UPI, card and netbanking methods available to the merchant. Register the public HTTPS endpoint `/api/webhooks/razorpay` for `payment.captured` and `payment.failed`. Put its signing secret in `RAZORPAY_WEBHOOK_SECRET`. Set up the endpoint and keys separately in test and live mode. Razorpay Checkout receives the public key ID from the server. [Razorpay webhook validation and testing](https://razorpay.com/docs/webhooks/validate-test/)
 
-**Email.** Verify the studio's sending domain, set `RESEND_FROM` to a sender on that domain and provide a sending API key. Confirmation emails contain the portal link. After an automatic refund is processed, the client receives its reference. [Resend sender domains](https://resend.com/docs/dashboard/domains/introduction)
+**Email.** For a dedicated Gmail sender see [Gmail setup](DEPLOYMENT.md#gmail-setup-without-a-custom-domain). For Resend, verify the studio's sending domain, set `RESEND_FROM` to a sender on that domain and provide a sending API key. Confirmation emails contain the portal link. After an automatic refund is processed, the client receives its reference. [Resend sender domains](https://resend.com/docs/dashboard/domains/introduction)
 
 **Google Calendar.** Enable the Calendar API in the service account's Google Cloud project. Share the studio calendar with its service-account email using permission to make changes to events. Configure the calendar ID, service-account email and PEM private key. The implementation uses the Calendar events scope. Confirmed bookings export with a stable event ID and private booking code. Sync imports opaque external events, expands recurring events and honors all-day end dates and studio-local noon. The admin calendar can trigger a sync immediately. [Google Calendar sharing](https://developers.google.com/workspace/calendar/api/concepts/sharing)
 
-**Instagram and public WhatsApp shortcut.** Provide an Instagram Login access token with `instagram_business_basic` for the artist's professional account, its Instagram ID and a Graph API version supported by that account. The cron caches media for the optional Instagram section. Renew the token before expiry. Set `NEXT_PUBLIC_WHATSAPP_NUMBER` to show the public click-to-chat shortcut. The inquiry recipient is set separately below. [Instagram API with Instagram Login](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login)
+**Instagram and public WhatsApp shortcut.** To enable feed sync, set `INSTAGRAM_SYNC_ENABLED=true` and provide an Instagram Login access token with `instagram_business_basic` for the artist's professional account, its Instagram ID and a Graph API version supported by that account. The cron caches media for the optional Instagram section. Renew the token before expiry. Set `NEXT_PUBLIC_WHATSAPP_NUMBER` to show the public click-to-chat shortcut. The inquiry recipient is set separately below. [Instagram API with Instagram Login](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login)
 
 ### Send inquiries to the artist on WhatsApp
 
@@ -203,7 +205,7 @@ npm start
 
 Use an ingress that overwrites a single-valued client-IP header on every request. Set `TRUSTED_IP_HEADER` to that header for per-IP quotas. With the setting empty, requests share a conservative per-route bucket. Keep private portal paths and signed URLs out of access logs and analytics because they carry access credentials.
 
-The included `vercel.json` declares the three schedules for Vercel deployments on plans supporting minute-level cron. Set `CRON_SECRET` in the production environment. On another Node.js host, schedule authenticated GET requests to the endpoints below using the server-side header `Authorization: Bearer <CRON_SECRET>`. [Vercel cron configuration](https://vercel.com/docs/cron-jobs)
+For Netlify, use the [deployment guide](DEPLOYMENT.md) and its single-site scheduler. The included `vercel.json` declares the three schedules for Vercel deployments on plans supporting minute-level cron. Set `CRON_SECRET` in the production environment. For another Node.js host without a scheduler, schedule authenticated GET requests to the endpoints below using the server-side header `Authorization: Bearer <CRON_SECRET>`. [Vercel cron configuration](https://vercel.com/docs/cron-jobs)
 
 | Endpoint | Suggested interval | Work |
 | --- | --- | --- |
@@ -294,7 +296,7 @@ atelier/
     studio-replica.test.ts  studio.test.ts  inquiry-whatsapp-replica.test.ts  whatsapp-provider.test.ts
   .env.example  .gitignore  AGENTS.md  README.md
   instrumentation.ts  next-env.d.ts  next.config.ts  package.json  package-lock.json
-  components.json  postcss.config.mjs  proxy.ts  tsconfig.json  vercel.json
+  components.json  postcss.config.mjs  netlify.toml  tsconfig.json  vercel.json
   .dockerignore  Dockerfile  compose.yaml
 ```
 

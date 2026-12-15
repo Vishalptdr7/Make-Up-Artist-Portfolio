@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 import { loadEnvConfig } from "@next/env";
-import { StudioConfigurationError, validateConfiguration } from "../lib/runtime/config";
+import { privateStorageEnabled, razorpayEnabled, StudioConfigurationError, validateConfiguration } from "../lib/runtime/config";
 import { whatsAppConfigured } from "../lib/integrations/whatsapp";
 import {
   checkStudioReadiness,
@@ -14,8 +14,10 @@ async function check() {
   console.log(whatsAppConfigured()
     ? "Automatic WhatsApp alerts configured. Verify delivery in staging."
     : "Manual WhatsApp delivery. Clients must tap Send in WhatsApp after saving their inquiry.");
-  if (!process.env.RAZORPAY_KEY_ID) console.log("Online payments are disabled.");
-  if (!process.env.R2_BUCKET) console.log("Private file uploads are disabled.");
+  if (!razorpayEnabled()) console.log("Online payments are disabled.");
+  if (!privateStorageEnabled()) console.log("Private file uploads are disabled.");
+  if (process.env.INSTAGRAM_SYNC_ENABLED !== "true")
+    console.log("Instagram feed sync is disabled. The public profile link is independent.");
   if (process.env.ADMIN_INITIAL_PASSWORD) {
     console.warn("Omit ADMIN_INITIAL_PASSWORD from the deployed application's environment after owner setup.");
   }

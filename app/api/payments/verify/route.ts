@@ -7,7 +7,7 @@ import {
   readBody,
 } from "@/lib/booking/http";
 import { Booking, Payment } from "@/lib/db/models";
-import { paymentKeys, verifySignature } from "@/lib/integrations/razorpay";
+import { paymentKeys, requireRazorpay, verifySignature } from "@/lib/integrations/razorpay";
 
 const checkoutProof = z
   .object({
@@ -30,6 +30,7 @@ export async function POST(request: Request) {
   let response: Response;
   try {
     const proof = checkoutProof.parse(parseJson(await readBody(request, 2048)));
+    requireRazorpay();
     await limitPublic(request, "payment-verification", 120);
     const payment = await Payment.findOne({
       gatewayOrderId: proof.razorpay_order_id,

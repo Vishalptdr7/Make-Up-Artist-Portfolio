@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { connectDB } from "../db/connect";
+import { openPool } from "../db/pool";
 import {
   AvailabilityBlock,
   Booking,
@@ -13,6 +13,7 @@ import { pricingRulesSchema } from "../booking/validation";
 import { validateConfiguration, type StudioMode } from "./config";
 
 export class StudioReadinessError extends Error {
+  readonly status = 503;
   constructor(check: string) {
     super("Studio readiness check failed for " + check + ".");
     this.name = "StudioReadinessError";
@@ -28,10 +29,7 @@ const criticalModels = [
   RateWindow,
 ] as const;
 
-async function verifyDatabase() {
-  const mongoose = await connectDB().catch(() => {
-    throw new StudioReadinessError("database connectivity");
-  });
+async function verifyDatabase(mongoose: Awaited<ReturnType<typeof openPool>>) {
   const db = mongoose.connection.db;
   if (!db) throw new StudioReadinessError("database connectivity");
   try {
@@ -98,7 +96,7 @@ async function verifyDatabase() {
   }
 }
 
-type Probe = { promise: Promise<void>; until: number };
+type Probe = { pool: ReturnType<typeof openPool>; promise: Promise<void>; until: number };
 let cached: Probe | undefined;
 
 export async function checkDatabaseReadiness(
@@ -107,13 +105,17 @@ export async function checkDatabaseReadiness(
 ): Promise<StudioMode> {
   const mode = validateConfiguration(process.env, productionOnly);
   if (mode === "preview") return mode;
-  if (force || !cached || cached.until <= Date.now()) {
-    const probe: Probe = { promise: Promise.resolve(), until: Infinity };
-    probe.promise = verifyDatabase().then(
+  const pool = openPool();
+  if (force || !cached || cached.pool !== pool || cached.until <= Date.now()) {
+    const probe: Probe = { pool, promise: Promise.resolve(), until: Infinity };
+    probe.promise = pool.catch(() => {
+      throw new StudioReadinessError("database connectivity");
+    }).then(verifyDatabase).then(
       () => {
-        probe.until = Date.now() + 15000;
+        probe.until = Date.now() + 60_000;
       },
       (error) => {
+        console.error(error instanceof StudioReadinessError ? error.message : "Studio readiness probe failed.");
         probe.until = Date.now() + 2000;
         throw error;
       },

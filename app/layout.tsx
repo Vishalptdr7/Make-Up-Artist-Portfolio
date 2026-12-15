@@ -3,6 +3,8 @@ import { brand } from "@/lib/brand";
 import "./globals.css";
 import "./editorial.css";
 import { brandName } from "@/components/brand/art";
+import { ConnectionNotice } from "@/components/connection-notice";
+import { InitialTheme } from "@/components/theme-picker";
 export const metadata: Metadata = {
   applicationName: brandName,
   appleWebApp: { title: brandName },
@@ -25,16 +27,11 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <head>
-        {/* Resolve the visitor preference before the first paint. */}
-        <script dangerouslySetInnerHTML={{ __html: `(function(){
-          var mode;
-          try { mode = localStorage.getItem("atelier-theme"); } catch {}
-          document.documentElement.dataset.theme = mode === "dark" || mode === "light"
-            ? mode : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-        })()` }} />
-      </head>
-      <body>{children}</body>
+      <body>
+        <InitialTheme />
+        {children}
+        <ConnectionNotice />
+      </body>
     </html>
   );
 }

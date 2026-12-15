@@ -272,6 +272,62 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.85rem;
 }
+.bs-ready {
+  min-width: 0;
+}
+.bs-clock {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr minmax(3.75rem, 1.35fr);
+  align-items: center;
+  margin: 0.45rem 0 1.15rem;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  color: var(--bs-ink);
+  background: var(--paper);
+}
+.bs-clock select {
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  border: 0;
+  border-radius: var(--radius);
+  padding: 0;
+  text-align: center;
+  text-align-last: center;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+  color: inherit;
+  background: var(--paper);
+  cursor: pointer;
+}
+.bs-clock select:enabled:hover {
+  background: var(--wash);
+}
+.bs-period {
+  position: relative;
+  border-left: 1px solid var(--line);
+}
+.bs-period select {
+  padding-right: 1rem;
+  font-weight: 550;
+}
+.bs-period select:disabled {
+  padding-right: 0;
+  cursor: default;
+  opacity: 1;
+  -webkit-text-fill-color: currentColor;
+}
+.bs-period svg {
+  position: absolute;
+  right: 0.35rem;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+@media (max-width: 374px) {
+  .bs-ready { grid-column: 1 / -1; }
+}
 .bs-menu-selection {
   margin: -0.45rem 0 1.15rem;
   color: var(--bs-soft);

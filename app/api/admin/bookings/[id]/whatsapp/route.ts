@@ -1,3 +1,4 @@
+import { studioOrigins } from "@/lib/runtime/hosting";
 import { z } from "zod";
 import { errorResponse, privateJson, RequestError, requireAdmin } from "@/lib/admin/http";
 import { makeClientConfirmation } from "@/lib/booking/client-confirmation";
@@ -32,7 +33,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
         duration: selection?.durationMins ?? inquiry?.serviceSelection?.durationMins ?? inquiry?.quoteTerms?.durationMins,
         eventDate: booking.eventDate, session: booking.slotLabel, ready: booking.readyByTime,
         venue: booking.venueAddress, total: booking.pricing?.totalAmountMinor, currency: booking.pricing?.currency,
-      }, booking.client?.phone || inquiry?.client?.phone, brand.whatsapp, process.env.APP_URL));
+      }, booking.client?.phone || inquiry?.client?.phone, brand.whatsapp, studioOrigins().app));
     } catch (error) {
       throw new RequestError(422, error instanceof Error ? error.message : "Check the saved appointment details.");
     }

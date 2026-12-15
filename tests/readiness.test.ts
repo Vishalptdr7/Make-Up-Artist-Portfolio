@@ -6,7 +6,10 @@ import { GET } from "../app/api/health/ready/route";
 import { GET as syncInstagram } from "../app/api/cron/instagram-sync/route";
 import { AvailabilityBlock, RateWindow, SiteContent } from "../lib/db/models";
 import { validateConfiguration } from "../lib/runtime/config";
+import { gmailCredentials } from "../lib/runtime/mail-settings";
 import { checkStudioReadiness } from "../lib/runtime/readiness";
+import { studioOrigins, clientIpHeader } from "../lib/runtime/hosting";
+import { connectDB } from "../lib/db/connect";
 import { getPaymentMode } from "../lib/booking/payment-config";
 
 const privateKey = generateKeyPairSync("rsa", { modulusLength: 2048 })
@@ -23,6 +26,7 @@ function productionEnv(): Record<string, string> {
     PORTAL_DELIVERY_SECRET: randomUUID(),
     BETTER_AUTH_SECRET: randomUUID(),
     TRUSTED_IP_HEADER: "x-client-ip",
+    RAZORPAY_ENABLED: "true",
     RAZORPAY_KEY_ID: "rzp_live_OfflineFixture12",
     RAZORPAY_KEY_SECRET: randomUUID(),
     RAZORPAY_WEBHOOK_SECRET: randomUUID(),
@@ -30,6 +34,7 @@ function productionEnv(): Record<string, string> {
     NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME: "atelier",
     CLOUDINARY_API_KEY: "123456789012345",
     CLOUDINARY_API_SECRET: randomUUID(),
+    R2_ENABLED: "true",
     R2_ACCOUNT_ID: "0123456789abcdef0123456789abcdef",
     R2_ACCESS_KEY_ID: randomUUID(),
     R2_SECRET_ACCESS_KEY: randomUUID(),
@@ -101,6 +106,57 @@ test("runtime modes require an explicit production override and isolate preview 
   );
 });
 
+test("Netlify SSR resolves a trusted site URL for imported local settings", () => {
+  const site = "https://studio-host.netlify.app";
+  const env = {
+    ...productionEnv(), SITE_ID: "studio", URL: site,
+    APP_URL: "http://localhost:3000", BETTER_AUTH_URL: "http://127.0.0.1:3000",
+    TRUSTED_IP_HEADER: "", STUDIO_MODE: "development",
+  };
+  assert.equal(validateConfiguration(env, true), "production");
+  assert.deepEqual(studioOrigins(env), { app: site, auth: site });
+  assert.equal(clientIpHeader(env), "x-nf-client-connection-ip");
+  assert.equal(studioOrigins({ ...env, NETLIFY_DEV: "true" }).auth, env.BETTER_AUTH_URL);
+  const custom = "https://www.studio.example";
+  assert.deepEqual(studioOrigins({ ...env, URL: custom, APP_URL: "", BETTER_AUTH_URL: "" }),
+    { app: custom, auth: custom });
+  assert.throws(() => validateConfiguration({ ...env, URL: "http://localhost:3000" }), /URL/);
+  assert.throws(() => validateConfiguration({ ...env, BETTER_AUTH_URL: custom }), /BETTER_AUTH_URL/);
+  assert.throws(() => validateConfiguration({ ...env, APP_URL: custom, BETTER_AUTH_URL: custom,
+    NETLIFY_SCHEDULER_SITE_ID: "studio" }), /APP_URL/);
+});
+
+test("Gmail can replace Resend with explicit private credentials only", () => {
+  const env = {
+    ...productionEnv(), EMAIL_PROVIDER: "gmail",
+    GMAIL_USER: "studio-test@gmail.com", GMAIL_APP_PASSWORD: "abcd efgh ijkl mnop",
+    RESEND_FROM: "", RESEND_API_KEY: "",
+  };
+  assert.equal(validateConfiguration(env), "production");
+  for (const [name, value] of Object.entries({
+    EMAIL_PROVIDER: "unknown", GMAIL_USER: "bad", GMAIL_APP_PASSWORD: "short",
+  })) assert.throws(() => validateConfiguration({ ...env, [name]: value }), new RegExp(name));
+  assert.throws(() => validateConfiguration({ STUDIO_MODE: "preview", GMAIL_APP_PASSWORD: env.GMAIL_APP_PASSWORD }), /GMAIL_APP_PASSWORD/);
+  assert.throws(() => validateConfiguration({ ...productionEnv(), RESEND_FROM: "Studio <studio@gmail.com>" }), /RESEND_FROM/);
+});
+
+test("Gmail accepts a complete Gmail SMTP configuration without mixing credential pairs", () => {
+  const env = {
+    ...productionEnv(), EMAIL_PROVIDER: "gmail", RESEND_API_KEY: "", RESEND_FROM: "",
+    SMTP_HOST: "smtp.gmail.com", SMTP_USER: "studio@example.test", SMTP_PASSWORD: "abcd efgh ijkl mnop",
+  };
+  assert.throws(() => validateConfiguration(env), /SMTP_USER/);
+  env.SMTP_USER = "studio.qa@gmail.com";
+  assert.equal(validateConfiguration(env), "production");
+  assert.deepEqual(gmailCredentials(env), {user: env.SMTP_USER, pass: "abcdefghijklmnop"});
+  assert.throws(() => validateConfiguration({ ...env, SMTP_PASSWORD: "" }), /SMTP_PASSWORD/);
+  assert.throws(() => validateConfiguration({ ...env, SMTP_HOST: "smtp.example.test" }), /SMTP_HOST/);
+  assert.throws(() => validateConfiguration({ ...env, SMTP_HOST: "" }), /SMTP_HOST/);
+  assert.throws(() => validateConfiguration({ ...env, GMAIL_USER: "other@gmail.com" }), /GMAIL_APP_PASSWORD/);
+  assert.throws(() => validateConfiguration({ ...env, GMAIL_APP_PASSWORD: env.SMTP_PASSWORD }), /GMAIL_USER/);
+  assert.throws(() => validateConfiguration({ STUDIO_MODE: "preview", SMTP_PASSWORD: env.SMTP_PASSWORD }), /SMTP_PASSWORD/);
+});
+
 test("production settings check provider integrity without contacting providers or disclosing values", () => {
   const valid = productionEnv();
   assert.equal(validateConfiguration(valid), "production");
@@ -132,13 +188,15 @@ test("production settings check provider integrity without contacting providers 
       },
     );
   }
+  assert.equal(validateConfiguration({ ...valid, INSTAGRAM_ACCOUNT_ID: "1234" }), "production");
   assert.throws(
-    () => validateConfiguration({ ...valid, INSTAGRAM_ACCOUNT_ID: "1234" }),
+    () => validateConfiguration({ ...valid, INSTAGRAM_SYNC_ENABLED: "true", INSTAGRAM_ACCOUNT_ID: "1234" }),
     /INSTAGRAM_ACCESS_TOKEN/,
   );
   assert.equal(
     validateConfiguration({
       ...valid,
+      INSTAGRAM_SYNC_ENABLED: "true",
       INSTAGRAM_ACCOUNT_ID: "1234",
       INSTAGRAM_ACCESS_TOKEN: randomUUID(),
     }),
@@ -168,14 +226,20 @@ test("production supports manual WhatsApp delivery and validates any configured 
   assert.throws(() => validateConfiguration({ STUDIO_MODE: "preview", WHATSAPP_ACCESS_TOKEN: "offline-token" }), /WHATSAPP_ACCESS_TOKEN/);
 });
 
-test("an inquiry-only deployment can omit payments and R2, but incomplete provider settings fail", () => {
+test("an inquiry-only deployment ignores inactive keys and checks each enabled provider", () => {
   const env = Object.fromEntries(Object.entries(productionEnv()).filter(
     ([key]) => !key.startsWith("RAZORPAY_") && !key.startsWith("R2_"),
   ));
   assert.equal(validateConfiguration(env), "production");
   assert.equal(validateConfiguration(env, true), "production");
-  assert.throws(() => validateConfiguration({ ...env, R2_BUCKET: "studio" }), /R2_ACCOUNT_ID/);
-  assert.throws(() => validateConfiguration({ ...env, RAZORPAY_KEY_SECRET: "partial" }), /RAZORPAY_WEBHOOK_SECRET/);
+  assert.equal(validateConfiguration({ ...env, R2_BUCKET: "studio", RAZORPAY_KEY_SECRET: "partial" }), "production");
+  assert.equal(validateConfiguration({ ...env, R2_ENABLED: "false", RAZORPAY_ENABLED: "false" }), "production");
+  assert.throws(() => validateConfiguration({ ...env, R2_ENABLED: "true", R2_BUCKET: "studio" }), /R2_ACCOUNT_ID/);
+  assert.throws(() => validateConfiguration({ ...env, RAZORPAY_ENABLED: "true", RAZORPAY_KEY_SECRET: "partial" }), /RAZORPAY_WEBHOOK_SECRET/);
+  for (const key of ["R2_ENABLED", "RAZORPAY_ENABLED", "INSTAGRAM_SYNC_ENABLED"]) {
+    assert.throws(() => validateConfiguration({ ...env, [key]: "yes" }), new RegExp(key));
+    assert.throws(() => validateConfiguration({ STUDIO_MODE: "preview", [key]: "true" }), new RegExp(key));
+  }
   assert.throws(() => validateConfiguration({
     ...env, STUDIO_MODE: "development", APP_URL: "http://localhost:3000", TRUSTED_IP_HEADER: "",
   }, true), /STUDIO_MODE.*TRUSTED_IP_HEADER.*APP_URL/);
@@ -202,6 +266,7 @@ test("production without configuration never enters payment preview and returns 
 
 test("an authenticated Instagram cron skips a disabled feed and reports incomplete settings", async (t) => {
   const names = [
+    "INSTAGRAM_SYNC_ENABLED",
     "INSTAGRAM_ACCESS_TOKEN",
     "INSTAGRAM_ACCOUNT_ID",
     "CRON_SECRET",
@@ -213,6 +278,7 @@ test("an authenticated Instagram cron skips a disabled feed and reports incomple
       else process.env[name] = value;
     }
   });
+  delete process.env.INSTAGRAM_SYNC_ENABLED;
   delete process.env.INSTAGRAM_ACCESS_TOKEN;
   delete process.env.INSTAGRAM_ACCOUNT_ID;
   process.env.CRON_SECRET = randomUUID();
@@ -226,6 +292,17 @@ test("an authenticated Instagram cron skips a disabled feed and reports incomple
     reason: "not_configured",
   });
   process.env.INSTAGRAM_ACCOUNT_ID = "1234";
+  process.env.INSTAGRAM_ACCESS_TOKEN = randomUUID();
+  for (const flag of [undefined, "false"]) {
+    if (flag) process.env.INSTAGRAM_SYNC_ENABLED = flag;
+    const disabled = await syncInstagram(request);
+    assert.equal(disabled.status, 200);
+    assert.equal(disabled.headers.get("cache-control"), "no-store");
+    assert.deepEqual(await disabled.json(), { skipped: true, reason: "disabled" });
+    assert.equal((await syncInstagram(new Request(request.url))).status, 401);
+  }
+  process.env.INSTAGRAM_SYNC_ENABLED = "true";
+  delete process.env.INSTAGRAM_ACCESS_TOKEN;
   assert.equal((await syncInstagram(request)).status, 503);
   assert.equal((await syncInstagram(new Request(request.url))).status, 401);
 });
@@ -255,6 +332,8 @@ test(
         else process.env[key] = value;
       }
     });
+    const [a, b] = await Promise.all([connectDB(), connectDB()]);
+    assert.equal(a.connection.getClient(), b.connection.getClient());
     await assert.rejects(checkStudioReadiness(true, true), /studio pricing rules/);
     assert.equal((await GET()).status, 503);
     const pricing = await SiteContent.create({ sectionKey: "pricing_rules", payload: { includedKm: 15 } });
@@ -273,8 +352,13 @@ test(
     assert.equal(await RateWindow.countDocuments({ _id: /^ready-/ }), 0);
     await AvailabilityBlock.collection.dropIndex("blockDate_1_occupiedSlots_1");
     await assert.rejects(checkStudioReadiness(false, true), /database indexes/);
+    await assert.rejects(connectDB(), /database indexes/);
     assert.equal((await GET()).status, 503);
     await AvailabilityBlock.createIndexes();
+    await mongoose.disconnect();
+    const recovered = await connectDB();
+    assert.equal(recovered.connection.readyState, 1);
+    assert.equal(recovered.connection.name, dbName);
     assert.equal(await checkStudioReadiness(false, true), "production");
   },
 );

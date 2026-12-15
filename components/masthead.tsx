@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { ThemePicker } from "./theme-picker";
-import { Menu, X, CalendarDays, MessageCircle, ArrowUpRight, Mail } from "lucide-react";
+import { Menu, X, CalendarDays, ArrowUpRight, Mail } from "lucide-react";
 import type { WebsiteSettings } from "@/lib/catalog/website";
 import { StudioLogo } from "@/components/brand/StudioLogo";
 import { brandName } from "./brand/art";
@@ -31,7 +31,7 @@ export function Wordmark({ brand }: Pick<WebsiteSettings, "brand">) {
     <a
       className="wordmark"
       href="#top"
-      aria-label={brandName + " home, " + brand.name}
+      aria-label={[brandName + " home", [brand.name, brand.descriptor].filter(Boolean).join(" · ")].filter(Boolean).join(", ")}
     >
       <StudioLogo brand={brand} />
     </a>
@@ -127,86 +127,56 @@ export function Footer({
   website: WebsiteSettings;
   hiddenAnchors: string[];
 }) {
-  const [contact, setContact] = useState(false);
   const { brand, footer } = website;
   const links = footer.links.filter((link) => showLink(link.href, hiddenAnchors));
   const profile = instagramProfile(brand.instagram);
-  const whatsapp = brand.whatsapp.replace(/^\+/, "");
   return (
-    <>
-      <footer className="site-footer">
-        <div className="frame">
-          <div className="footer-top">
-            <Wordmark brand={brand} />
-            <span className="footer-location">
-              <StudioAddress brand={brand} size={16} />
-            </span>
-          </div>
-          {brand.bio && <p className="studio-bio">{brand.bio}</p>}
-          {(links.length > 0 || profile || brand.email) && (
-            <div className="footer-bottom">
-              {links.length > 0 && (
-                <nav aria-label="Footer navigation" className="footer-links">
-                  {links.map(({ label, href }, i) => (
-                    <a key={i} href={href}>{label}</a>
-                  ))}
-                </nav>
-              )}
-              {(profile || brand.email) && (
-                <div className="footer-contact">
-                  {profile && (
-                    <a href={profile.href} target="_blank" rel="noreferrer">
-                      Instagram <ArrowUpRight size={16} aria-hidden="true" />
-                    </a>
-                  )}
-                  {brand.email && (
-                    <a href={"mailto:" + brand.email}>
-                      <Mail size={16} aria-hidden="true" />
-                      <span>{brand.email}</span>
-                    </a>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
-          <small className="footer-credit">
-            {studioText(footer.copyright, brand)}
-          </small>
+    <footer className="site-footer">
+      <div className="frame">
+        <div className="footer-top">
+          <Wordmark brand={brand} />
+          <span className="footer-location">
+            <StudioAddress brand={brand} size={16} />
+          </span>
         </div>
-      </footer>
-      {whatsapp ? (
-        <a
-          className="quick-chat"
-          href={"https://wa.me/" + whatsapp}
-          target="_blank"
-          rel="noreferrer"
-          aria-label="Chat with the studio on WhatsApp"
-        >
-          <MessageCircle />
-        </a>
-      ) : showLink("#booking", hiddenAnchors) ? (
-        <>
-          <button
-            className="quick-chat"
-            aria-label="Contact the studio"
-            aria-expanded={contact}
-            onClick={() => setContact(!contact)}
-          >
-            {contact ? <X /> : <MessageCircle />}
-          </button>
-          {contact && (
-            <div className="chat-popover">
-              {footer.contactHeading && (
-                <strong>{footer.contactHeading}</strong>
-              )}
-              {footer.contactText && <p>{footer.contactText}</p>}
-              <a href="#booking" onClick={() => setContact(false)}>
-                {footer.contactLabel}
-              </a>
-            </div>
-          )}
-        </>
-      ) : null}
-    </>
+        {brand.bio && <p className="studio-bio">{brand.bio}</p>}
+        {!brand.whatsapp && showLink("#booking", hiddenAnchors) && (
+          <div className="studio-bio">
+            {footer.contactHeading && <strong>{footer.contactHeading}</strong>}
+            {footer.contactText && <p>{footer.contactText}</p>}
+            <a className="underline" href="#booking">{footer.contactLabel}</a>
+          </div>
+        )}
+        {(links.length > 0 || profile || brand.email) && (
+          <div className="footer-bottom">
+            {links.length > 0 && (
+              <nav aria-label="Footer navigation" className="footer-links">
+                {links.map(({ label, href }, i) => (
+                  <a key={i} href={href}>{label}</a>
+                ))}
+              </nav>
+            )}
+            {(profile || brand.email) && (
+              <div className="footer-contact">
+                {profile && (
+                  <a href={profile.href} target="_blank" rel="noreferrer">
+                    Instagram <ArrowUpRight size={16} aria-hidden="true" />
+                  </a>
+                )}
+                {brand.email && (
+                  <a href={"mailto:" + brand.email}>
+                    <Mail size={16} aria-hidden="true" />
+                    <span>{brand.email}</span>
+                  </a>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+        <small className="footer-credit">
+          {studioText(footer.copyright, brand)}
+        </small>
+      </div>
+    </footer>
   );
 }

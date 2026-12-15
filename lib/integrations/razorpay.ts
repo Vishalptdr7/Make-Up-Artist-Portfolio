@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { ApiError, requiredEnv } from "../booking/http";
+import { razorpayEnabled } from "../runtime/config";
 
 const order = z.object({
   id: z.string().startsWith("order_"),
@@ -11,7 +12,11 @@ const refund = z.object({
   id: z.string().startsWith("rfnd_"),
   status: z.enum(["pending", "processed", "failed"]),
 });
+export function requireRazorpay() {
+  if (!razorpayEnabled()) throw new ApiError(404, "Online payments are disabled.");
+}
 export function paymentKeys() {
+  requireRazorpay();
   return {
     keyId: requiredEnv("RAZORPAY_KEY_ID"),
     secret: requiredEnv("RAZORPAY_KEY_SECRET"),

@@ -1,10 +1,27 @@
 "use client";
 
 import { SunMoon, Moon, Sun } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useServerInsertedHTML } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 
 type Mode = "light" | "dark" | "system";
 const key = "atelier-theme";
+
+// Emit once in the initial HTML, never as a client-rendered script on retry.
+export function InitialTheme() {
+  const inserted = useRef(false);
+  useServerInsertedHTML(() => {
+    if (inserted.current) return null;
+    inserted.current = true;
+    return <script dangerouslySetInnerHTML={{ __html: `(function(){
+      var mode;
+      try { mode = localStorage.getItem("${key}"); } catch {}
+      document.documentElement.dataset.theme = mode === "dark" || mode === "light"
+        ? mode : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    })()` }} />;
+  });
+  return null;
+}
 
 function apply(mode: Mode) {
   document.documentElement.dataset.theme = mode === "system"

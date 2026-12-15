@@ -1,6 +1,7 @@
 import {
   mintUpload,
   newUploadScope,
+  requirePrivateStorage,
   scopeCookie,
   scopeId,
   uploadSchema,
@@ -11,6 +12,7 @@ import { sameOrigin, errorResponse, jsonBody } from "@/lib/admin/http";
 export async function POST(request: Request) {
   try {
     sameOrigin(request);
+    requirePrivateStorage();
     const input = uploadSchema.parse(await jsonBody(request));
     await limitPublic(request, "moodboard", 12);
     const scope = uploadScope(request) ?? newUploadScope();

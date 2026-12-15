@@ -542,8 +542,8 @@ export function WebsiteEditor({
                   )}
                   {key === "payments" && (
                     <small>
-                      Hide payments to show estimates and inquiry forms without
-                      deposit amounts or checkout buttons on the homepage.
+                      Checkout also requires Razorpay to be enabled on the server.
+                      When it is off, clients can still get estimates and send inquiries.
                     </small>
                   )}
                   <TextFields

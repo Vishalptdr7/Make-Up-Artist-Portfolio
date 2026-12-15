@@ -26,10 +26,11 @@ import { getPortalBooking, unsealToken } from "../lib/booking/portal";
 import { applyRazorpayEvent } from "../lib/booking/webhook";
 import { drainOutbox } from "../lib/booking/outbox";
 import { activeBlocks } from "../lib/booking/locks";
-import { ApiError } from "../lib/booking/http";
+import { ApiError, limitPublic } from "../lib/booking/http";
 import { calendarDay, type BookingForm } from "../lib/booking/validation";
 import { syncGoogleCalendar } from "../lib/integrations/calendar";
 import { POST as verifyCheckout } from "../app/api/payments/verify/route";
+import { POST as hold } from "../app/api/bookings/hold/route";
 
 function checkoutProof(orderId: string, paymentId: string, secret: string) {
   return {
@@ -70,19 +71,38 @@ test(
     Object.assign(process.env, {
       MONGODB_URI: process.env.TEST_MONGODB_URI,
       MONGODB_DB: dbName,
+      RAZORPAY_ENABLED: "true",
       RAZORPAY_KEY_ID: "test",
       RAZORPAY_KEY_SECRET: "test",
       RAZORPAY_WEBHOOK_SECRET: "test-webhook",
       APP_URL: "https://studio.test",
       PORTAL_DELIVERY_SECRET: randomUUID(),
       RESEND_FROM: "studio@example.test",
-      RESEND_API_KEY: "test",
+        EMAIL_PROVIDER: "resend", RESEND_API_KEY: "test",
     });
     await connectDB();
     t.after(async () => {
       if (mongoose.connection.name === dbName)
         await mongoose.connection.dropDatabase();
       await mongoose.disconnect();
+    });
+    await t.test("public quotas use the configured single client IP and a shared fallback", async (t) => {
+      const header = "x-nf-client-connection-ip";
+      const previous = process.env.TRUSTED_IP_HEADER;
+      process.env.TRUSTED_IP_HEADER = header;
+      t.after(() => {
+        if (previous === undefined) delete process.env.TRUSTED_IP_HEADER;
+        else process.env.TRUSTED_IP_HEADER = previous;
+      });
+      t.mock.method(Date, "now", () => 1800000000000);
+      const hit = (ip?: string) => limitPublic(new Request("https://studio.test/", {
+        headers: ip ? { [header]: ip } : {},
+      }), "test-quota", 1);
+      await hit("192.0.2.1");
+      await assert.rejects(hit("192.0.2.1"), { status: 429 });
+      await hit("192.0.2.2");
+      await hit();
+      await assert.rejects(hit("invalid"), { status: 429 });
     });
     let orders = 0,
       refunds = 0,
@@ -192,6 +212,21 @@ test(
       },
     });
     const conflict = (e: unknown) => e instanceof ApiError && e.status === 409;
+    await t.test("a disabled gateway cannot hold a slot or create a payment for a valid package", async () => {
+      process.env.RAZORPAY_ENABLED = "false";
+      try {
+        const response = await hold(new Request("https://studio.test/api/bookings/hold", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(form(9)),
+        }));
+        assert.equal(response.status, 404);
+        assert.equal(await Booking.countDocuments(), 0);
+        assert.equal(await Payment.countDocuments(), 0);
+        assert.equal(await AvailabilityBlock.countDocuments(), 0);
+      } finally {
+        process.env.RAZORPAY_ENABLED = "true";
+      }
+    });
     await t.test(
       "a full-day claim racing a half day permits exactly one, with no orphan booking",
       async () => {
@@ -319,6 +354,16 @@ test(
           }),
         );
         assert.equal((await Booking.findById(old._id))?.status, "cancelled");
+        process.env.RAZORPAY_ENABLED = "false";
+        try {
+          await drainOutbox();
+          assert.equal(refunds, 0);
+          const job = await Outbox.findOne({ bookingId: old._id, kind: "refund" }).orFail();
+          assert.equal(job.attempts, 0);
+          assert.equal(job.completedAt, undefined);
+        } finally {
+          process.env.RAZORPAY_ENABLED = "true";
+        }
         await drainOutbox();
         await drainOutbox();
         assert.equal(refunds, 1);
@@ -615,6 +660,15 @@ test(
         const began = Promise.withResolvers<void>(),
           finish = Promise.withResolvers<void>();
         const id = "b" + booking.bookingId;
+        const jobFilter = { bookingId: booking.bookingId, kind: "calendar" } as const;
+        assert.deepEqual(await drainOutbox(1, undefined, Date.now() - 1), {
+          delivered: 0, deferred: 0,
+        });
+        assert.equal((await Outbox.findOne(jobFilter))?.attempts, 0);
+        interceptCalendarWrite = async () => new Response(null, { status: 403 });
+        assert.equal((await drainOutbox(1)).deferred, 1);
+        assert.match((await Outbox.findOne(jobFilter))?.lastError || "", /Calendar write denied/);
+        await Outbox.updateOne(jobFilter, { $set: { availableAt: new Date() } });
         let exported = false,
           deletes = 0;
         interceptCalendarWrite = async (url, method, body) => {
